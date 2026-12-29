@@ -21,12 +21,8 @@ class DesktopMediaLauncher(private val shell: dev.ciel.windows.Shell) : MediaLau
 
     override suspend fun control(action: MediaAction): Boolean {
         if (!dev.ciel.windows.isWindows) return false
-        val vk: Byte = when (action) { MediaAction.PLAY_PAUSE -> 0xB3.toByte(); MediaAction.NEXT -> 0xB0.toByte(); MediaAction.PREVIOUS -> 0xB1.toByte() }
-        return runCatching {
-            val u = com.sun.jna.platform.win32.User32.INSTANCE
-            u.keybd_event(vk, 0.toByte(), 0, com.sun.jna.platform.win32.BaseTSD.ULONG_PTR(0))
-            u.keybd_event(vk, 0.toByte(), 2 /* KEYEVENTF_KEYUP */, com.sun.jna.platform.win32.BaseTSD.ULONG_PTR(0))
-            true
-        }.getOrDefault(false)
+        val vk = when (action) { MediaAction.PLAY_PAUSE -> 179; MediaAction.NEXT -> 176; MediaAction.PREVIOUS -> 177 }
+        // WScript.Shell sends the virtual media key, which every player listens to.
+        return shell.powershell("(New-Object -ComObject WScript.Shell).SendKeys([char]$vk)", 10_000).ok
     }
 }
