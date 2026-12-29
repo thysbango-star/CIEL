@@ -128,7 +128,7 @@ fun main() {
             androidx.compose.runtime.LaunchedEffect(summonTick) {
                 if (summonTick > 0) { window.isMinimized = false; window.toFront(); window.requestFocus() }
             }
-            CielDesktopTheme(theme) {
+            CielDesktopTheme(theme) { androidx.compose.runtime.CompositionLocalProvider(dev.ciel.desktop.ui.LocalReducedMotion provides settings.reducedMotion) {
                 Backdrop(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxSize()) {
                         NavigationRail(containerColor = C.panel, modifier = Modifier.fillMaxHeight()) {
@@ -158,7 +158,7 @@ fun main() {
                     }
                     ConfirmationHost(graph)
                 }
-            }
+            } }
         }
 
         if (settings.floatingAssistant) FloatingAssistant(graph, theme, onOpen = { mainOpen = true; dest = Dest.CHAT })

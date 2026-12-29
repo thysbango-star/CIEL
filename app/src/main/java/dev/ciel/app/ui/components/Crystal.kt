@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
@@ -35,12 +36,14 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.ciel.app.R
 import dev.ciel.app.design.AnimationLevel
-import dev.ciel.app.design.BackgroundKind
 import dev.ciel.app.design.CielDesign
 import dev.ciel.app.design.CrystalTint
 import dev.ciel.app.design.ThemeStyle
 import dev.ciel.app.ui.theme.CielColors
 import dev.ciel.app.ui.theme.LocalLook
+import dev.ciel.app.ui.theme.themePalette
+import dev.ciel.app.ui.theme.toScene
+import dev.ciel.ui.scene.drawAvatarFx
 import dev.ciel.engine.CielState
 import kotlin.math.PI
 import kotlin.math.cos
@@ -79,6 +82,13 @@ fun CrystalCore(
 ) {
     val look = LocalLook.current
     val a = look.appearance
+    val fx = dev.ciel.app.ui.theme.rememberEffects(look)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val avatarVersion by dev.ciel.app.ui.theme.AvatarStore.version.collectAsState()
+    // The user's own art for this theme, if they added it; otherwise the crystal core.
+    val custom = remember(a.theme, avatarVersion) { dev.ciel.app.ui.theme.AvatarStore.load(ctx, a.theme.name) }
+    val themePalette = look.themePalette()
+    val stateStart = remember(state) { System.nanoTime() }
     val core = ImageBitmap.imageResource(R.drawable.ciel_core)
     val filter = remember(a.theme, offline) { ColorFilter.colorMatrix(ColorMatrix(CrystalTint.matrix(a.theme, offline))) }
     val stateColor by animateColorAsState(CielColors.forState(state), tween(600), label = "state")
@@ -121,7 +131,7 @@ fun CrystalCore(
         CielState.PROCESSING, CielState.ANALYSING -> 0.8
         else -> 0.19
     })
-    val timeScale = when (a.animation) { AnimationLevel.OFF -> 0.0; AnimationLevel.SUBTLE -> 0.5; AnimationLevel.FULL -> 1.0 }
+    val timeScale = if (!fx.animate) 0.0 else when (a.animation) { AnimationLevel.OFF -> 0.0; AnimationLevel.SUBTLE -> 0.5; AnimationLevel.FULL -> 1.0 }
     LaunchedEffect(timeScale) {
         if (timeScale == 0.0) return@LaunchedEffect
         var last = 0L
@@ -133,7 +143,7 @@ fun CrystalCore(
             }
         }
     }
-    val particleCount = (a.particles * seeds.size).toInt()
+    val particleCount = (fx.particleScale.coerceAtMost(1f) * seeds.size).toInt()
 
     Canvas(modifier) {
         frame // read → redraw every animation frame (draw phase only, no recomposition)
@@ -146,6 +156,12 @@ fun CrystalCore(
         // Aura
         drawCircle(Brush.radialGradient(listOf(ringColor.copy(alpha = (0.35f * glow).coerceIn(0f, 0.6f)), Color.Transparent), c, r), r, c)
 
+        // The theme's own state animations (idle detail, activation, listening, processing, speaking, complete, error…).
+        val age = if (timeScale == 0.0) 10f else (System.nanoTime() - stateStart) / 1e9f
+        val scene = state.toScene(age, progress != null)
+        drawAvatarFx(dev.ciel.ui.scene.SceneInput(a.theme.spec, themePalette, scene, age, time.toFloat(), fx.particleScale,
+            fx.stateIntensity(a.prefs, scene), null, progress), c, r * 0.62f)
+
         // Rings
         when (ringStyle) {
             RingStyle.ORBITAL -> orbitals(c, r, ringColor, ring, clock.drift, execAmt)
@@ -154,28 +170,8 @@ fun CrystalCore(
             RingStyle.HEX -> hexes(c, r, ringColor, MotionClock.degrees(ring), -MotionClock.degrees(ring, 2) + 30f)
         }
 
-        // Thinking / analysing symbols
-        if (busyAmt > 0.01f) {
-            val n = 10
-            for (i in 0 until n) {
-                val odd = i % 2 == 1
-                // Odd symbols only belong to "analysing"; they fade with it.
-                val alpha = busyAmt * (if (odd) analyseAmt else 1f)
-                if (alpha < 0.01f) continue
-                val ang = (MotionClock.degrees(ring, 2) + i * 36f) * (PI.toFloat() / 180f)
-                val p = Offset(c.x + r * 0.78f * cos(ang), c.y + r * 0.78f * sin(ang) * 0.6f)
-                if (analyseAmt > 0.5f && i % 4 == 0) drawCircle(ringColor.copy(alpha = alpha), 2.5.dp.toPx(), p)
-                else diamond(p, 4.dp.toPx(), ringColor.copy(alpha = 0.8f * alpha))
-            }
-        }
-
         // Listening ripples (continuously expanding, fading at both ends) + voice wave
         if (listenAmt > 0.01f) {
-            for (k in 0 until 3) {
-                val f = MotionClock.frac(time * 0.45 + k / 3.0)
-                val rr = r * (0.44f + 0.4f * f.toFloat())
-                drawCircle(ringColor.copy(alpha = 0.35f * listenAmt * MotionClock.envelope(f)), rr, c, style = Stroke(1.5.dp.toPx()))
-            }
             val bars = 36
             for (i in 0 until bars) {
                 val ang = i.toFloat() / bars * 2 * PI.toFloat()
@@ -192,9 +188,17 @@ fun CrystalCore(
 
         // The crystal image: breathing pulse + gentle float + slow spin (all periodic)
         val pulse = 1f + pulseAmp * MotionClock.wave(clock.pulse) + 0.06f * lvl * listenAmt
-        val floatY = r * 0.025f * sin((time / 7.0 * MotionClock.TAU).toFloat())
-        val coreSize = (r * 0.95f * pulse).toInt().coerceAtLeast(1)
-        withTransform({ rotate(MotionClock.degrees(clock.drift), c); translate(0f, floatY) }) {
+        val still = fx.avatar == dev.ciel.core.theme.AvatarStyle.STATIC
+        val floatY = if (still) 0f else r * 0.025f * sin((time / 7.0 * MotionClock.TAU).toFloat())
+        val coreSize = (r * 0.95f * (if (still) 1f else pulse)).toInt().coerceAtLeast(1)
+        val art = custom
+        if (art != null) {
+            // The user's character art: kept upright, gentle float only, fitted inside the ring.
+            val scale = minOf(coreSize * 1.25f / art.width, coreSize * 1.25f / art.height)
+            val wArt = (art.width * scale).toInt().coerceAtLeast(1); val hArt = (art.height * scale).toInt().coerceAtLeast(1)
+            drawImage(art, IntOffset.Zero, IntSize(art.width, art.height), IntOffset((c.x - wArt / 2f).toInt(), (c.y - hArt / 2f + floatY).toInt()), IntSize(wArt, hArt),
+                alpha = if (offline) 0.55f else 1f)
+        } else withTransform({ if (!still) rotate(MotionClock.degrees(clock.drift), c); translate(0f, floatY) }) {
             drawImage(core, IntOffset.Zero, IntSize(core.width, core.height),
                 IntOffset((c.x - coreSize / 2f).toInt(), (c.y - coreSize / 2f).toInt()), IntSize(coreSize, coreSize),
                 alpha = if (offline) 0.55f else 1f, colorFilter = filter)
@@ -210,12 +214,7 @@ fun CrystalCore(
                 Offset(c.x + dist * cos(ang), c.y + dist * sin(ang)))
         }
 
-        // Status rings
-        if (doneAmt > 0.01f) drawCircle(success.copy(alpha = 0.8f * doneAmt), r * 0.98f, c, style = Stroke(2.5.dp.toPx()))
-        if (warnAmt > 0.01f) {
-            val beat = 0.5f + 0.5f * sin((time * 0.9 * MotionClock.TAU).toFloat())
-            drawCircle(danger.copy(alpha = warnAmt * (0.35f + 0.4f * beat)), r * 0.98f, c, style = Stroke(3.dp.toPx()))
-        }
+        // Status (complete / warning) is drawn by the theme layer above, with a check or warning symbol.
     }
 }
 
@@ -282,50 +281,12 @@ private fun DrawScope.diamond(p: Offset, s: Float, color: Color) {
 @Composable
 fun ThemeBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit = {}) {
     val look = LocalLook.current
-    val theme = look.theme
-    val top = Color(look.palette.background)
-    val bottom = Color(look.palette.background2)
-    val accent = Color(look.palette.accent)
-    val particleDensity = look.appearance.particles
-    Box(modifier.drawWithCache {
-        val w = size.width; val h = size.height
-        onDrawBehind {
-            val rnd = Random(theme.ordinal * 31 + 7) // same seed every draw → decorations never jump
-            drawRect(Brush.verticalGradient(listOf(top, bottom)))
-            val n = (20 + 80 * particleDensity).toInt()
-            when (theme.background) {
-                BackgroundKind.CLOUDS -> for (i in 0 until 7) {
-                    val cx = rnd.nextFloat() * w; val cy = h * (0.7f + rnd.nextFloat() * 0.35f); val rw = w * (0.3f + rnd.nextFloat() * 0.4f)
-                    drawOval(Color.White.copy(alpha = 0.05f), Offset(cx - rw, cy - rw * 0.25f), Size(rw * 2, rw * 0.5f))
-                }
-                BackgroundKind.LIGHT_RAYS, BackgroundKind.GOLDEN_RAYS -> {
-                    val ray = if (theme.background == BackgroundKind.GOLDEN_RAYS) Color(0xFFFFE7A8) else Color.White
-                    for (i in 0 until 6) {
-                        val x = w * (0.1f + i * 0.16f + rnd.nextFloat() * 0.05f); val rw = w * (0.03f + rnd.nextFloat() * 0.05f)
-                        drawRect(Brush.verticalGradient(listOf(ray.copy(alpha = 0.28f), Color.Transparent)), Offset(x, 0f), Size(rw, h * 0.75f))
-                    }
-                }
-                BackgroundKind.VOID -> drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.06f), Color.Transparent), Offset(w / 2, h * 0.35f), w * 0.7f), w * 0.7f, Offset(w / 2, h * 0.35f))
-                BackgroundKind.PETALS, BackgroundKind.LEAVES -> {
-                    val col = if (theme == ThemeStyle.TWILIGHT_SAGE) Color(0xFFC9B4FF) else Color(0xFF5CF0B4)
-                    for (i in 0 until n / 3) {
-                        val x = rnd.nextFloat() * w; val y = rnd.nextFloat() * h; val s = 4f + rnd.nextFloat() * 8f
-                        rotate(rnd.nextFloat() * 180f, Offset(x, y)) { drawOval(col.copy(alpha = 0.18f + rnd.nextFloat() * 0.25f), Offset(x - s, y - s / 2.5f), Size(s * 2, s / 1.25f)) }
-                    }
-                }
-                BackgroundKind.STARS -> {
-                    for (i in 0 until n * 2) drawCircle(Color.White.copy(alpha = 0.2f + rnd.nextFloat() * 0.6f), 0.5f + rnd.nextFloat() * 1.3f, Offset(rnd.nextFloat() * w, rnd.nextFloat() * h))
-                    drawLine(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.7f))), Offset(w * 0.15f, h * 0.12f), Offset(w * 0.4f, h * 0.22f), 1.5f)
-                }
-                BackgroundKind.GLASS_WAVES -> for (i in 0 until 4) {
-                    val p = Path()
-                    val y0 = h * (0.25f + i * 0.18f)
-                    p.moveTo(0f, y0)
-                    p.cubicTo(w * 0.3f, y0 - h * 0.12f, w * 0.6f, y0 + h * 0.12f, w, y0 - h * 0.04f)
-                    p.lineTo(w, y0 + h * 0.08f); p.cubicTo(w * 0.6f, y0 + h * 0.2f, w * 0.3f, y0, 0f, y0 + h * 0.1f); p.close()
-                    drawPath(p, Color.White.copy(alpha = 0.06f))
-                }
-            }
-        }
-    }) { content() }
+    val fx = dev.ciel.app.ui.theme.rememberEffects(look)
+    val t = dev.ciel.ui.scene.rememberSceneTime(fx.ambient, fx.fps, fx.speed)
+    val input = dev.ciel.ui.scene.SceneInput(look.appearance.theme.spec, look.themePalette(), dev.ciel.core.theme.SceneState.IDLE, 10f, t, fx.particleScale, fx.intensity)
+    Box(modifier) {
+        dev.ciel.ui.scene.ThemeBackdrop(input, Modifier.matchParentSize())
+        content()
+    }
 }
+

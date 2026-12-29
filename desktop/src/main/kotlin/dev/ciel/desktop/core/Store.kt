@@ -27,7 +27,7 @@ object DesktopPaths {
 data class DesktopSettings(
     val providers: List<ProviderConfig> = emptyList(),
     val preferredProviderId: String? = null,
-    val theme: String = "AZURE_CALM",
+    val theme: String = "CRYSTAL_SPIRIT",
     val formOfAddress: String = "Master",
     val autonomy: Autonomy = Autonomy.ASSIST,
     val floatingAssistant: Boolean = true,
@@ -40,6 +40,8 @@ data class DesktopSettings(
     val hotkey: Boolean = true,
     /** Briefing/nudge topics the user muted. */
     val mutedTopics: Set<String> = emptySet(),
+    val reducedMotion: Boolean = false,
+    val favouriteThemes: List<String> = emptyList(),
 )
 
 /** Settings as one JSON file (no secrets in it: API keys live in [SecretStore]). */
@@ -54,7 +56,7 @@ class SettingsStore(private val file: File = File(DesktopPaths.dataDir, "setting
         file.writeText(json {
             "providers" to s.providers.map { ProviderConfigCodec.encode(it) }; opt("preferred", s.preferredProviderId)
             "theme" to s.theme; "address" to s.formOfAddress; "autonomy" to s.autonomy.name; "floating" to s.floatingAssistant
-            "overlay" to s.perfOverlay; opt("search", s.searchKind?.name); "speak" to s.speakReplies; "exclusions" to s.scanExclusions; "hotkey" to s.hotkey; "muted" to s.mutedTopics.toList()
+            "overlay" to s.perfOverlay; opt("search", s.searchKind?.name); "speak" to s.speakReplies; "exclusions" to s.scanExclusions; "hotkey" to s.hotkey; "muted" to s.mutedTopics.toList(); "reducedMotion" to s.reducedMotion; "favThemes" to s.favouriteThemes
             "games" to s.gameProfiles.map { g -> json { "name" to g.name; "exe" to g.exeNames; "keep" to g.keep; "preset" to g.preset.name; "allow" to g.allowClose; "auto" to g.autoApprove; opt("marker", g.commandLineMarker) } }
         }.toString())
     }
@@ -63,10 +65,11 @@ class SettingsStore(private val file: File = File(DesktopPaths.dataDir, "setting
         val o = Json.parse(file.readText())
         DesktopSettings(
             providers = o["providers"]?.array.orEmpty().mapNotNull { ProviderConfigCodec.decode(it) },
-            preferredProviderId = o["preferred"]?.string, theme = o["theme"]?.string ?: "AZURE_CALM", formOfAddress = o["address"]?.string ?: "Master",
+            preferredProviderId = o["preferred"]?.string, theme = o["theme"]?.string ?: "CRYSTAL_SPIRIT", formOfAddress = o["address"]?.string ?: "Master",
             autonomy = runCatching { Autonomy.valueOf(o["autonomy"]?.string ?: "") }.getOrDefault(Autonomy.ASSIST),
             floatingAssistant = o["floating"]?.bool ?: true, perfOverlay = o["overlay"]?.bool ?: false,
             searchKind = o["search"]?.string?.let { runCatching { SearchProviderKind.valueOf(it) }.getOrNull() }, speakReplies = o["speak"]?.bool ?: false, hotkey = o["hotkey"]?.bool ?: true, mutedTopics = o["muted"]?.array.orEmpty().mapNotNull { it.string }.toSet(),
+            reducedMotion = o["reducedMotion"]?.bool ?: false, favouriteThemes = o["favThemes"]?.array.orEmpty().mapNotNull { it.string },
             scanExclusions = o["exclusions"]?.array.orEmpty().mapNotNull { it.string },
             gameProfiles = o["games"]?.array?.mapNotNull { g ->
                 GameProfile(g["name"]?.string ?: return@mapNotNull null, g["exe"]?.array.orEmpty().mapNotNull { it.string }, g["keep"]?.array.orEmpty().mapNotNull { it.string },

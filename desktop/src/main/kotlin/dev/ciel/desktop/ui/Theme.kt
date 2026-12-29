@@ -39,26 +39,36 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.ciel.engine.CielState
+import dev.ciel.ui.scene.drawAvatarFx
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Ciel's eight themes — the same colours as on the phone. */
-enum class CielTheme(val title: String, val tagline: String, val bg: Long, val bg2: Long, val surface: Long, val panel: Long, val border: Long,
-                     val accent: Long, val accent2: Long, val text: Long, val muted: Long, val light: Boolean = false) {
-    AZURE_CALM("Azure Calm", "Clean. Elegant. Timeless.", 0xFF061633, 0xFF0E3270, 0xFF0A1F45, 0xB30A2350, 0x8C7FD3FF, 0xFF7FD3FF, 0xFFCFEAFF, 0xFFE6F4FF, 0xFF8FB0D0),
-    ETHEREAL_LIGHT("Ethereal Light", "Pure. Serene. Divine.", 0xFFEFF6FF, 0xFFC6DCF6, 0xFFFFFFFF, 0xB3FFFFFF, 0x993E7BD6, 0xFF3E7BD6, 0xFF7FB2F0, 0xFF0D2A4A, 0xFF5E7FA3, true),
-    VOID_MINIMAL("Void Minimal", "Simple. Focused. Powerful.", 0xFF010309, 0xFF040A1C, 0xFF050B18, 0xCC060E20, 0x803D8BFF, 0xFF3D8BFF, 0xFF9CC4FF, 0xFFDDE8FF, 0xFF6F84A8),
-    TWILIGHT_SAGE("Twilight Sage", "Calm. Mystical. Elegant.", 0xFF100A2A, 0xFF2D2068, 0xFF1A1340, 0xB3221A55, 0x8CA68CFF, 0xFFA68CFF, 0xFFE0D4FF, 0xFFEEE8FF, 0xFFA196C8),
-    NATURES_WISDOM("Nature's Wisdom", "Peaceful. Natural. Balanced.", 0xFF031B1C, 0xFF0B4140, 0xFF07292A, 0xB30A3332, 0x8C3EE6C1, 0xFF3EE6C1, 0xFFB4F5E4, 0xFFE2FBF4, 0xFF84B6AC),
-    DIVINE_LIGHT("Divine Light", "Sacred. Regal. Pure.", 0xFFF7F3EA, 0xFFDCD6CA, 0xFFFFFDF8, 0xB3FFFDF6, 0x99C9A24A, 0xFFB8902F, 0xFFD9BC6E, 0xFF2A2418, 0xFF7D735E, true),
-    STARFALL("Starfall", "Infinite. Boundless. Calm.", 0xFF020611, 0xFF0A1736, 0xFF060E24, 0xB3081430, 0x808FB8FF, 0xFF8FB8FF, 0xFFDCE8FF, 0xFFE8F0FF, 0xFF7F92B8),
-    GLASSMORPHISM("Glassmorphism", "Modern. Minimal. Smooth.", 0xFF183A8C, 0xFF5A86E0, 0xFF2A4FA8, 0x33FFFFFF, 0x66FFFFFF, 0xFFDCEBFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFC9D9F5);
+/** The 20 themes from the shared registry (same as on the phone). */
+enum class CielTheme {
+    CELESTIAL_GODDESS, CRYSTAL_SPIRIT, LUNAR_ELEGANCE, ANCIENT_ELVEN, HOLOGRAPHIC_INTELLIGENCE, CYBERPUNK, SYNTHETIC_PERFECTION,
+    COSMIC_INTELLIGENCE, IMPERIAL_ROYALTY, GOTHIC_ARISTOCRAT, DIVINE_SERAPH, CELESTIAL_IMMORTAL, PURE_MINIMALISM, PASTEL_DREAM,
+    GLASS_INTERFACE, MONOCHROME, ARCANE_LIBRARIAN, DIGITAL_PHANTOM, ABYSSAL_DREAM, CLOCKWORK_ORACLE;
 
-    companion object { fun of(name: String) = values().firstOrNull { it.name == name } ?: AZURE_CALM }
+    val spec: dev.ciel.core.theme.ThemeSpec get() = dev.ciel.core.theme.ThemeRegistry.of(name)
+    val title get() = spec.title
+    val tagline get() = spec.tagline
+    private val pal get() = spec.palette
+    val bg get() = pal.background
+    val bg2 get() = pal.background2
+    val surface get() = pal.surface
+    val panel get() = pal.panel
+    val border get() = pal.border
+    val accent get() = pal.accent
+    val accent2 get() = pal.accent2
+    val text get() = pal.text
+    val muted get() = pal.muted
+    val light get() = pal.isLight
+
+    companion object { fun of(name: String) = dev.ciel.core.theme.ThemeRegistry.of(name).id.let { id -> values().firstOrNull { it.name == id } ?: CRYSTAL_SPIRIT } }
 }
 
-val LocalCielTheme = staticCompositionLocalOf { CielTheme.AZURE_CALM }
+val LocalCielTheme = staticCompositionLocalOf { CielTheme.CRYSTAL_SPIRIT }
 
 object C {
     val t: CielTheme @Composable get() = LocalCielTheme.current
@@ -83,11 +93,21 @@ fun CielDesktopTheme(theme: CielTheme, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalCielTheme provides theme) { MaterialTheme(colorScheme = scheme, content = content) }
 }
 
-/** The themed background: a soft vertical gradient. */
+/** The theme's world behind the interface (shared renderer; ambient motion at 30 fps, still when reduced motion is on). */
 @Composable
 fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Box(modifier.background(Brush.verticalGradient(listOf(C.bg, Color(C.t.bg2)))), content = content)
+    val t = C.t
+    val still = LocalReducedMotion.current
+    val time = dev.ciel.ui.scene.rememberSceneTime(!still, 30, t.spec.motionSpeed)
+    val input = dev.ciel.ui.scene.SceneInput(t.spec, t.spec.palette, dev.ciel.core.theme.SceneState.IDLE, 10f, time, if (still) 0f else t.spec.density * 2f, 0.8f)
+    Box(modifier) {
+        dev.ciel.ui.scene.ThemeBackdrop(input, Modifier.matchParentSize())
+        content()
+    }
 }
+
+/** True when the user chose reduced motion in Settings. */
+val LocalReducedMotion = staticCompositionLocalOf { false }
 
 /** Translucent panel used throughout (Ciel's "system window"). */
 @Composable
@@ -118,10 +138,14 @@ fun Crystal(state: CielState, modifier: Modifier = Modifier, animate: Boolean = 
         while (true) withFrameNanos { now -> if (last != 0L) clock.advance((now - last) / 1e9, ringTarget, pulseTarget); last = now; frame = now }
     }
     val img = remember { core() }
+    val theme = C.t
+    val stateStart = remember(state) { System.nanoTime() }
     Canvas(modifier) {
         frame
         val c = center; val r = size.minDimension / 2f
         drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.3f), Color.Transparent), c, r), r, c)
+        val age = (System.nanoTime() - stateStart) / 1e9f
+        drawAvatarFx(dev.ciel.ui.scene.SceneInput(theme.spec, theme.spec.palette, sceneOf(state, age), age, clock.time.toFloat(), theme.spec.density * 2f, 0.9f), c, r * 0.62f)
         val rings = listOf(Triple(-18f, 0.96f, 0.30f), Triple(14f, 0.84f, 0.24f), Triple(62f, 0.74f, 0.20f))
         rings.forEachIndexed { i, (tilt, rx, ry) ->
             val w = r * rx; val h = r * ry
@@ -143,4 +167,14 @@ fun stateLabel(s: CielState) = when (s) {
     CielState.IDLE -> "Standing by"; CielState.LISTENING -> "Listening"; CielState.PROCESSING -> "Thinking"; CielState.ANALYSING -> "Analysing"
     CielState.RESEARCHING -> "Researching"; CielState.SPEAKING -> "Speaking"; CielState.EXECUTING -> "Working"; CielState.COMPLETED -> "Complete"
     CielState.WARNING -> "Notice"; CielState.ERROR -> "Error"
+}
+
+
+fun sceneOf(s: CielState, age: Float): dev.ciel.core.theme.SceneState = when (s) {
+    CielState.IDLE -> dev.ciel.core.theme.SceneState.IDLE
+    CielState.LISTENING -> if (age < 0.7f) dev.ciel.core.theme.SceneState.ACTIVATION else dev.ciel.core.theme.SceneState.LISTENING
+    CielState.PROCESSING, CielState.ANALYSING, CielState.RESEARCHING, CielState.EXECUTING -> dev.ciel.core.theme.SceneState.PROCESSING
+    CielState.SPEAKING -> dev.ciel.core.theme.SceneState.SPEAKING
+    CielState.COMPLETED -> dev.ciel.core.theme.SceneState.COMPLETE
+    CielState.WARNING, CielState.ERROR -> dev.ciel.core.theme.SceneState.ERROR
 }

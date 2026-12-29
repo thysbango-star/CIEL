@@ -34,7 +34,7 @@ object UiCommands {
         Regex("^(switch|change|set)( to| the theme to| theme to| layout to)? (.+?)( mode| theme| layout| style)?$").matchEntire(t)?.let { m ->
             val name = m.groupValues[3].trim()
             ThemeStyle.values().firstOrNull { norm(it.title) == name || norm(it.title).replace(" ", "") == name.replace(" ", "") }?.let { return UiCommand.SetTheme(it) }
-            if (name == "glass") return UiCommand.SetTheme(ThemeStyle.GLASSMORPHISM)
+            if (name == "glass") return UiCommand.SetTheme(ThemeStyle.GLASS_INTERFACE)
             CielDesign.values().firstOrNull { norm(it.title) == name }?.let { return UiCommand.SetLayout(it) }
         }
         if (t in setOf("stop talking", "stop speaking", "be quiet", "quiet", "shush", "silence")) return UiCommand.StopSpeaking

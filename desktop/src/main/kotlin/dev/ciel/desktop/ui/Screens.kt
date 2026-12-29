@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -63,6 +64,8 @@ import dev.ciel.desktop.core.DesktopPaths
 import dev.ciel.memory.MemoryBackup
 import dev.ciel.windows.Autonomy
 import dev.ciel.windows.human
+import dev.ciel.ui.scene.drawAvatarFx
+import dev.ciel.ui.scene.drawBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -251,8 +254,9 @@ fun SettingsScreen(graph: DesktopGraph) {
     val s by graph.settings.flow.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", color = C.text, style = MaterialTheme.typography.headlineSmall)
-        Panel(title = "Theme") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CielTheme.values().forEach { t -> Chip(t.title, s.theme == t.name) { graph.settings.update { it.copy(theme = t.name) } } } }
+        Panel(title = "Theme — 20 worlds") {
+            ThemeGalleryDesktop(graph)
+            SwitchRow("Reduce motion", "Still backgrounds and no ambient animation.", s.reducedMotion) { v -> graph.settings.update { it.copy(reducedMotion = v) } }
         }
         Panel(title = "How much Ciel may do on her own") {
             Autonomy.values().forEach { a ->
@@ -348,4 +352,71 @@ fun PerfLines(s: dev.ciel.windows.PerfSample) {
 @Composable
 private fun androidx.compose.ui.window.FrameWindowScope.DragArea(content: @Composable () -> Unit) {
     WindowDraggableArea { Box { content() } }
+}
+
+
+/** Theme gallery for Windows: search, favourites, previews of every state, apply / cancel. */
+@Composable
+fun ThemeGalleryDesktop(graph: DesktopGraph) {
+    val s by graph.settings.flow.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<CielTheme?>(null) }
+    val found = dev.ciel.core.theme.ThemeRegistry.search(query).map { CielTheme.of(it.id) }
+    val ordered = found.sortedBy { if (it.name in s.favouriteThemes) 0 else 1 }
+    OutlinedTextField(query, { query = it }, Modifier.widthIn(max = 420.dp), singleLine = true, placeholder = { Text("Search themes (moon, neon, light…)") })
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+        ordered.forEach { t ->
+            Column(Modifier.width(150.dp).background(C.panel, RoundedCornerShape(14.dp)).clickable { preview = t }.padding(6.dp)) {
+                ThemeStageDesktop(t, dev.ciel.core.theme.SceneState.IDLE, Modifier.size(138.dp), animate = false)
+                Text((if (t.name in s.favouriteThemes) "★ " else "") + "${t.spec.number}. ${t.title}", color = if (s.theme == t.name) C.accent else C.text, style = MaterialTheme.typography.labelLarge)
+                Text(t.tagline, color = C.muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+    preview?.let { t ->
+        var state by remember(t) { mutableStateOf(dev.ciel.core.theme.SceneState.IDLE) }
+        var tick by remember { mutableStateOf(0) }
+        androidx.compose.ui.window.DialogWindow(onCloseRequest = { preview = null }, title = "${t.title} — preview",
+            state = androidx.compose.ui.window.rememberDialogState(size = androidx.compose.ui.unit.DpSize(760.dp, 720.dp))) {
+            CielDesktopTheme(t) {
+                Column(Modifier.fillMaxSize().background(C.bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${t.spec.number}. ${t.title}", color = C.text, style = MaterialTheme.typography.headlineSmall)
+                    Text(t.spec.description, color = C.muted)
+                    androidx.compose.runtime.key(tick) { ThemeStageDesktop(t, state, Modifier.fillMaxWidth().height(380.dp)) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        dev.ciel.core.theme.SceneState.values().forEach { st -> Chip(st.name.lowercase().replaceFirstChar { it.uppercase() }, state == st) { state = st; tick++ } }
+                    }
+                    Text("Materials: ${t.spec.surface.label} · ${t.spec.font.name.lowercase()} type · tags: ${t.spec.tags.joinToString()}", color = C.muted)
+                    Text("Character art: Ciel uses the crystal core. Art brief for this theme: ${t.spec.avatarBrief}", color = C.muted, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { graph.settings.update { it.copy(theme = t.name) }; preview = null }) { Text(if (s.theme == t.name) "In use" else "Apply") }
+                        OutlinedButton(onClick = { preview = null }) { Text("Cancel") }
+                        TextButton(onClick = { graph.settings.update { st -> st.copy(favouriteThemes = if (t.name in st.favouriteThemes) st.favouriteThemes - t.name else st.favouriteThemes + t.name) } }) {
+                            Text(if (t.name in s.favouriteThemes) "★ Favourite" else "☆ Favourite")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A theme world in miniature: environment, state animation and the crystal core. */
+@Composable
+fun ThemeStageDesktop(t: CielTheme, state: dev.ciel.core.theme.SceneState, modifier: Modifier = Modifier, animate: Boolean = true) {
+    val reduced = LocalReducedMotion.current
+    val time = dev.ciel.ui.scene.rememberSceneTime(animate && !reduced, 30, t.spec.motionSpeed)
+    val start = remember(state) { System.nanoTime() }
+    val core = remember { runCatching { androidx.compose.ui.res.useResource("ciel_core.webp") { androidx.compose.ui.res.loadImageBitmap(it) } }.getOrNull() }
+    androidx.compose.foundation.Canvas(modifier) {
+        val age = if (animate && !reduced) (System.nanoTime() - start) / 1e9f + 0f * time else 10f
+        val input = dev.ciel.ui.scene.SceneInput(t.spec, t.spec.palette, state, age, if (animate && !reduced) time else 3.7f, t.spec.density * 2f, 0.9f, null, if (state == dev.ciel.core.theme.SceneState.TASK) 0.6f else null)
+        drawBackdrop(input)
+        val r = size.minDimension * 0.3f
+        val cc = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * 0.45f)
+        drawAvatarFx(input, cc, r)
+        core?.let { img -> val sz = (r * 1.1f).toInt()
+            drawImage(img, androidx.compose.ui.unit.IntOffset.Zero, androidx.compose.ui.unit.IntSize(img.width, img.height),
+                androidx.compose.ui.unit.IntOffset((cc.x - sz / 2f).toInt(), (cc.y - sz / 2f).toInt()), androidx.compose.ui.unit.IntSize(sz, sz)) }
+    }
 }

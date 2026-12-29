@@ -288,7 +288,7 @@ private fun ThemePreviewDialog(a: Appearance, isCurrent: Boolean, onApply: () ->
 
 /** Appearance: theme, layout and fine-tuning. */
 @Composable
-fun AppearanceScreen(onPickDesign: () -> Unit) {
+fun AppearanceScreen(onPickDesign: () -> Unit, onOpenGallery: () -> Unit = onPickDesign, onOpenThemeSettings: () -> Unit = onPickDesign) {
     val graph = CielApplication.graph
     val scope = rememberCoroutineScope()
     val s by graph.settings.flow.collectAsStateWithLifecycle()
@@ -302,7 +302,9 @@ fun AppearanceScreen(onPickDesign: () -> Unit) {
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
                         Text(a.theme.title, style = MaterialTheme.typography.titleMedium, color = CielColors.Text)
                         Text("${a.design.title} layout", color = CielColors.Muted, style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = onPickDesign) { Text("Browse themes") }
+                        Button(onClick = onOpenGallery) { Text("Theme gallery (20)") }
+                        TextButton(onClick = onPickDesign) { Text("Layouts") }
+                        TextButton(onClick = onOpenThemeSettings) { Text("Theme & performance settings") }
                     }
                 }
             }
@@ -342,7 +344,7 @@ fun AppearanceScreen(onPickDesign: () -> Unit) {
 }
 
 @Composable
-private fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+internal fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     // Local state keeps dragging smooth; the setting is saved when the finger lifts.
     var v by remember(value) { mutableStateOf(value) }
     Text("$label  ${"%.2f".format(v)}", color = CielColors.Muted, style = MaterialTheme.typography.bodyMedium)

@@ -150,6 +150,8 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
                 "transparency" to s.appearance.transparency
                 "ringSpeed" to s.appearance.ringSpeed
                 "floatingSize" to s.appearance.floatingSize.name
+                "prefs" to dev.ciel.core.theme.ThemeConfigCodec.prefsJson(s.appearance.prefs)
+                opt("customAccent", s.appearance.customAccent)
             }
             "onboardingDone" to s.onboardingDone
             "developerMode" to s.developerMode
@@ -230,7 +232,9 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
                         accent = a["accent"]?.string?.let { n -> runCatching { dev.ciel.app.design.AccentColor.valueOf(n) }.getOrNull() },
                         animation = runCatching { dev.ciel.app.design.AnimationLevel.valueOf(a["animation"]?.string ?: "") }.getOrDefault(dev.ciel.app.design.AnimationLevel.FULL),
                         themeMode = runCatching { dev.ciel.app.design.ThemeMode.valueOf(a["themeMode"]?.string ?: "") }.getOrDefault(dev.ciel.app.design.ThemeMode.SYSTEM),
-                        theme = runCatching { dev.ciel.app.design.ThemeStyle.valueOf(a["theme"]?.string ?: "") }.getOrDefault(dev.ciel.app.design.ThemeStyle.AZURE_CALM),
+                        theme = dev.ciel.app.design.ThemeStyle.fromId(a["theme"]?.string),
+                        prefs = dev.ciel.core.theme.ThemeConfigCodec.prefsFrom(a["prefs"]),
+                        customAccent = a["customAccent"]?.long,
                         glow = a["glow"]?.number?.toFloat()?.coerceIn(0f, 1f) ?: 0.7f,
                         particles = a["particles"]?.number?.toFloat()?.coerceIn(0f, 1f) ?: 0.5f,
                         transparency = a["transparency"]?.number?.toFloat()?.coerceIn(0f, 1f) ?: 0.5f,

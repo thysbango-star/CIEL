@@ -53,8 +53,7 @@ fun CielVisual(state: CielState, level: Float, modifier: Modifier = Modifier, of
 @Composable
 fun panelShape(): Shape = when (LocalLook.current.design) {
     CielDesign.RAPHAEL -> CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp)
-    CielDesign.GREAT_SAGE -> RoundedCornerShape(22.dp)
-    else -> RoundedCornerShape(14.dp)
+    else -> LocalLook.current.appearance.let { a -> RoundedCornerShape((a.prefs.corner ?: a.theme.spec.corners).radiusDp.dp) }
 }
 
 /** Translucent "system window" panel used throughout the interface. */

@@ -77,7 +77,7 @@ class OrbView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
     var palette: DesignPalette = DesignPalette.resolve(dev.ciel.app.design.Appearance())
         set(value) { field = value; invalidate() }
-    var theme: dev.ciel.app.design.ThemeStyle = dev.ciel.app.design.ThemeStyle.AZURE_CALM
+    var theme: dev.ciel.app.design.ThemeStyle = dev.ciel.app.design.ThemeStyle.CRYSTAL_SPIRIT
         set(value) {
             field = value
             corePaint.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(dev.ciel.app.design.CrystalTint.matrix(value)))
@@ -88,7 +88,7 @@ class OrbView(context: Context) : View(context) {
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(dev.ciel.app.design.CrystalTint.matrix(dev.ciel.app.design.ThemeStyle.AZURE_CALM)))
+        colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(dev.ciel.app.design.CrystalTint.matrix(dev.ciel.app.design.ThemeStyle.CRYSTAL_SPIRIT)))
     }
     private val core: android.graphics.Bitmap? = coreBitmap(context)
     private val dst = android.graphics.RectF()

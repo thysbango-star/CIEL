@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,7 +87,14 @@ private val tabs = listOf(
 fun CielApp(onListen: () -> Unit) {
     val graph = CielApplication.graph
     val settings by graph.settings.flow.collectAsStateWithLifecycle()
-    CielTheme(settings.appearance) {
+    // Opt-in day/night theme: re-checked every minute; otherwise always the user's choice.
+    var hour by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(java.time.LocalTime.now().hour) }
+    androidx.compose.runtime.LaunchedEffect(settings.appearance.prefs.auto.enabled) {
+        while (settings.appearance.prefs.auto.enabled) { kotlinx.coroutines.delay(60_000); hour = java.time.LocalTime.now().hour }
+    }
+    val a0 = settings.appearance
+    val appearance = if (!a0.prefs.auto.enabled) a0 else a0.copy(theme = dev.ciel.app.design.ThemeStyle.fromId(dev.ciel.core.theme.PerformanceResolver.activeTheme(a0.theme.name, a0.prefs.auto, hour)))
+    CielTheme(appearance) {
         ThemeBackground(Modifier.fillMaxSize()) {
             if (!settings.onboardingDone) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) { OnboardingScreen() }
@@ -149,7 +157,9 @@ private fun MainShell(onListen: () -> Unit) {
                 composable("tasks") { ScreenFrame { TasksScreen() } }
                 composable("connect") { ScreenFrame { ConnectionsScreen(onDeveloper = { nav.go("providers") }) } }
                 composable("settings") { ScreenFrame { SettingsHub(nav) } }
-                composable("appearance") { ScreenFrame { AppearanceScreen(onPickDesign = { nav.go("designs") }) } }
+                composable("appearance") { ScreenFrame { AppearanceScreen(onPickDesign = { nav.go("designs") }, onOpenGallery = { nav.go("themes") }, onOpenThemeSettings = { nav.go("themesettings") }) } }
+                composable("themes") { ScreenFrame { dev.ciel.app.ui.screens.ThemeGalleryScreen(onCustomise = { nav.go("themesettings") }) } }
+                composable("themesettings") { ScreenFrame { dev.ciel.app.ui.screens.ThemeSettingsScreen() } }
                 composable("designs") { DesignPickerScreen(onChosen = { nav.popBackStack() }) }
                 composable("voice") { ScreenFrame { VoiceScreen(nav) } }
                 composable("preferences") { ScreenFrame { PreferencesScreen(nav) } }

@@ -6,7 +6,11 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
 }
 
-kotlin { jvmToolchain(17) }
+kotlin {
+    jvmToolchain(17)
+    // Theme scene renderer shared with the Android app.
+    sourceSets["main"].kotlin.srcDir("../shared-ui/src/main/kotlin")
+}
 
 dependencies {
     implementation(project(":core-ai"))
@@ -24,7 +28,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Ciel"
-            packageVersion = "1.1.1"
+            packageVersion = "1.2.0"
             description = "Ciel — personal AI assistant for Windows"
             vendor = "Project Ciel"
             includeAllModules = true

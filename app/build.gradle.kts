@@ -15,6 +15,8 @@ val signingProps = Properties().apply {
 fun signingValue(key: String, env: String): String? = signingProps.getProperty(key) ?: System.getenv(env)
 
 android {
+    // Theme scene renderer shared with the Windows app (plain Compose drawing code).
+    sourceSets["main"].java.srcDir("../shared-ui/src/main/kotlin")
     namespace = "dev.ciel.app"
     compileSdk = 35
 
@@ -22,8 +24,8 @@ android {
         applicationId = "dev.ciel.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.6.1"
+        versionCode = 10
+        versionName = "0.7.0"
         vectorDrawables { useSupportLibrary = true }
     }
 

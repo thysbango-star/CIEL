@@ -1,5 +1,17 @@
 # Changelog
 
+## Phone 0.7.0 / Windows 1.2.0 — Theme system
+
+- 20 themes from the Visual Theme & Animation Bible, shared by phone and PC: each has its own palette, environment, panel materials, corners, type and motif.
+- Theme scenes drawn in code with per-state animations: idle, activation, listening, processing, speaking, task progress, complete, notification, error/offline, loading.
+- Theme gallery: search, tags, favourites, recently used, full preview of every state without applying, Apply / Cancel, reset.
+- Customisation: accent swatches or custom colour, intensity, particles, speed, transparency, corners, avatar style, strength per state.
+- Performance presets (Battery Saver / Balanced / High Quality / Custom) with fps cap and quality; automatic step-down on battery saver, heat and system reduced motion.
+- Accessibility: high contrast, solid panels, motion follows system with in-app override; symbols as well as colour for status.
+- Optional day/night theme by clock (off by default), export/import with validation.
+- Avatar art slots per theme for your own original art; the crystal core is the placeholder. See docs/THEME_ASSETS.md.
+- Older theme choices carry over to the nearest new theme.
+
 ## Phone 0.6.1 · Windows 1.1.1 — 2026-12-30
 - **Discord requests board**: when someone @mentions you on Discord (or DMs you), Ciel adds it to a board — request, question or mention — with Done, Dismiss and Reply (through Discord's own notification reply, after you approve). Reads only Discord notifications on the phone: no Discord login or token. Instant notification for new requests; open ones join your briefing. "Ciel, what do people want from me on Discord?"
 - **Spotify**: "play something upbeat", "play Daft Punk – Digital Love", "find chill lofi songs", playlists by mood; play/pause/next. With your free Spotify developer keys Ciel opens the exact songs; without them she opens Spotify's search.

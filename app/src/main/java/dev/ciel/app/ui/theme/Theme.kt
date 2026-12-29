@@ -52,14 +52,15 @@ object CielColors {
     fun forState(s: CielState): Color = if (s == CielState.IDLE) Color(p.accent) else Color(StateColors.of(s))
 }
 
-private fun typographyFor(design: CielDesign): Typography {
-    val mono = design == CielDesign.RAPHAEL
-    val light = design == CielDesign.GREAT_SAGE
+private fun typographyFor(design: CielDesign, font: dev.ciel.core.theme.FontStyle = dev.ciel.core.theme.FontStyle.SANS): Typography {
+    val mono = design == CielDesign.RAPHAEL || font == dev.ciel.core.theme.FontStyle.MONO
+    val light = design == CielDesign.GREAT_SAGE || font == dev.ciel.core.theme.FontStyle.LIGHT
+    val serif = font == dev.ciel.core.theme.FontStyle.SERIF
     return Typography(
         titleLarge = TextStyle(fontWeight = if (light) FontWeight.ExtraLight else FontWeight.Light, fontSize = 22.sp, letterSpacing = 2.sp,
-            fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default),
+            fontFamily = if (mono) FontFamily.Monospace else if (serif) FontFamily.Serif else FontFamily.Default),
         titleMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp, letterSpacing = 0.5.sp,
-            fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default),
+            fontFamily = if (mono) FontFamily.Monospace else if (serif) FontFamily.Serif else FontFamily.Default),
         bodyLarge = TextStyle(fontSize = if (light) 18.sp else 16.sp, lineHeight = if (light) 27.sp else 23.sp,
             fontWeight = if (light) FontWeight.Light else FontWeight.Normal),
         bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
@@ -85,6 +86,6 @@ fun CielTheme(look: CielLook, content: @Composable () -> Unit) {
         surfaceVariant = Color(p.surface), onSurfaceVariant = Color(p.muted), error = Color(p.danger), outline = Color(p.border),
     )
     CompositionLocalProvider(LocalLook provides look) {
-        MaterialTheme(colorScheme = scheme, typography = typographyFor(look.design), content = content)
+        MaterialTheme(colorScheme = scheme, typography = typographyFor(look.design, look.appearance.theme.spec.font), content = content)
     }
 }
