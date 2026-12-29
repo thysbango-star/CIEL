@@ -181,7 +181,7 @@ class DiscordBoardSkill(private val board: RequestBoard, private val replier: No
         return when { m < 1 -> "just now"; m < 60 -> "${m}m ago"; m < 1440 -> "${m / 60}h ago"; else -> "${m / 1440}d ago" }
     }
 
-    override suspend fun invoke(tool: String, args: JsonObject, ctx: SkillContext): ToolOutcome = when (tool) {
+    override suspend fun invoke(tool: String, args: JsonObject, ctx: SkillContext): ToolOutcome { return when (tool) {
         "discord_requests" -> {
             val st = args.str("status") ?: "open"
             val list = board.items.value.filter { st == "all" || it.status.name.equals(st, true) }
@@ -208,5 +208,5 @@ class DiscordBoardSkill(private val board: RequestBoard, private val replier: No
             } else ToolOutcome.fail("Discord's notification no longer accepts replies. Open Discord to reply.")
         }
         else -> ToolOutcome.fail("Unknown tool $tool")
-    }
+    } }
 }
