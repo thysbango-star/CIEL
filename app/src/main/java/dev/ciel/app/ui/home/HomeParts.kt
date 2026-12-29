@@ -54,6 +54,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -284,18 +285,27 @@ fun InputBar(actions: HomeActions, modifier: Modifier = Modifier, bigMic: Boolea
     val focus = remember { FocusRequester() }
     LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus() } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) image = runCatching {
-            val bmp: Bitmap = if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { d, _, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
-                else @Suppress("DEPRECATION") MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-            val scale = 1280f / maxOf(bmp.width, bmp.height)
-            val small = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
-            val out = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
-            ImageInput("image/jpeg", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
-        }.getOrNull()
+        if (uri != null) image = imageFromUri(context, uri)
+    }
+    // Snap and ask: the phone's camera app takes the photo into Ciel's private cache.
+    val photoUri = remember { mutableStateOf<android.net.Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = photoUri.value
+        if (ok && uri != null) image = imageFromUri(context, uri)
+        runCatching { java.io.File(context.cacheDir, "camera/photo.jpg").delete() }
+    }
+    val takePhoto = {
+        runCatching {
+            val f = java.io.File(context.cacheDir, "camera").apply { mkdirs() }.resolve("photo.jpg")
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
+            photoUri.value = uri
+            camera.launch(uri)
+        }
+        Unit
     }
     val send = {
-        if (input.isNotBlank()) {
-            actions.onSend(input.trim(), image, mode)
+        if (input.isNotBlank() || image != null) {
+            actions.onSend(input.trim().ifEmpty { "What is in this photo? Tell me anything useful about it." }, image, mode)
             input = ""; image = null; mode = ReasoningMode.CONVERSE
         }
     }
@@ -303,7 +313,8 @@ fun InputBar(actions: HomeActions, modifier: Modifier = Modifier, bigMic: Boolea
     Column(modifier.fillMaxWidth().animateContentSize(tween(180))) {
         image?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Image attached", color = CielColors.Cyan, style = MaterialTheme.typography.labelSmall)
+                Text("Photo attached — ask about it, or just send", color = CielColors.Cyan, style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = send) { Text("Send") }
                 TextButton(onClick = { image = null }) { Text("Remove") }
             }
         }
@@ -331,6 +342,7 @@ fun InputBar(actions: HomeActions, modifier: Modifier = Modifier, bigMic: Boolea
             Crossfade(input.isBlank(), animationSpec = tween(160), label = "send") { blank ->
                 Row {
                     if (blank) {
+                        IconButton(onClick = takePhoto) { Icon(Icons.Filled.PhotoCamera, "Take a photo to ask about", tint = CielColors.Muted) }
                         IconButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                             Icon(Icons.Filled.Image, "Attach image", tint = CielColors.Muted)
                         }
@@ -343,6 +355,16 @@ fun InputBar(actions: HomeActions, modifier: Modifier = Modifier, bigMic: Boolea
         }
     }
 }
+
+/** Decodes a photo, scales it to at most 1280 px and encodes it as JPEG for a vision model. */
+fun imageFromUri(context: android.content.Context, uri: android.net.Uri): ImageInput? = runCatching {
+    val bmp: Bitmap = if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { d, _, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
+        else @Suppress("DEPRECATION") MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+    val scale = 1280f / maxOf(bmp.width, bmp.height)
+    val small = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
+    val out = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+    ImageInput("image/jpeg", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
+}.getOrNull()
 
 /** Long messages stop growing the field at this height and scroll inside it. */
 val MAX_INPUT_HEIGHT = 168.dp

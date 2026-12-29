@@ -161,6 +161,7 @@ private fun MainShell(onListen: () -> Unit) {
                 composable("games") { ScreenFrame { GamesScreen() } }
                 composable("gamedash/{pkg}") { entry -> ScreenFrame { dev.ciel.app.ui.screens.GameDashboard(entry.arguments?.getString("pkg") ?: "") } }
                 composable("skills") { ScreenFrame { SkillsScreen() } }
+                composable("briefing") { ScreenFrame { dev.ciel.app.ui.screens.BriefingScreen() } }
             }
             ConfirmationHost()
         }

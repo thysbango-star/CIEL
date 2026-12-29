@@ -100,6 +100,7 @@ class AppGraph(val context: Context) {
     val memory = MemoryManager(RoomMemoryRepository(db.memories()), settings.current.memory)
     val gameProfiles = RoomGameProfileRepository(db.games())
     val reminders = AndroidReminderScheduler(context, db.reminders())
+    val calendarStore = dev.ciel.app.platform.AndroidCalendarStore(context)
 
     fun screenAgentOrNull(): ScreenAgent? = screenAgent()
 
@@ -158,6 +159,15 @@ class AppGraph(val context: Context) {
         CielNotificationListener.source(capabilities),
     )
 
+    // ---- daily briefing, nudges and errands
+    val briefing = dev.ciel.engine.BriefingService(
+        sources = { dev.ciel.app.platform.PhoneBriefingSources.all(this) },
+        settings = { settings.current.briefing },
+        address = { settings.current.engine.persona.formOfAddress },
+        store = dev.ciel.app.platform.PrefsNudgeStore(context),
+    )
+    val errands = dev.ciel.engine.ErrandRunner({ engine }, tasks) { o -> dev.ciel.app.platform.ErrandNotifier.post(context, o) }
+
     // ---- skills
     val skills = SkillRegistry { capabilities.granted() }.apply {
         register(CalculateSkill())
@@ -174,6 +184,10 @@ class AppGraph(val context: Context) {
             val kind = s.searchKind ?: dev.ciel.research.SearchProviderKind.BUILT_IN
             runCatching { SearchProviders.create(SearchConfig(kind, vault.get(KeyVault.searchKeyName(kind.name)) ?: vault.get(KeyVault.searchKeyName()), s.searchBaseUrl), http) }.getOrNull()
         }, PageFetcher(http)))
+        register(dev.ciel.skills.builtin.CalendarSkill(calendarStore))
+        register(dev.ciel.engine.BriefingSkill(briefing, { settings.current.briefing.mutedTopics },
+            { muted -> appScope.launch { settings.update { it.copy(briefing = it.briefing.copy(mutedTopics = muted)) } } }))
+        register(dev.ciel.engine.ErrandSkill(errands))
     }
     private val userSkillsDir = File(context.filesDir, "skills").apply { mkdirs() }
 
@@ -205,6 +219,8 @@ class AppGraph(val context: Context) {
         }
         appScope.launch(Dispatchers.Main) { voice.ready.collect { if (it) settings.current.voice.let { v -> voice.configure(v.voiceName, v.speechRate, v.pitch) } } }
         appScope.launch { memory.purgeExpired() }
+        // Re-arm the briefing and nudge alarms whenever their settings change.
+        appScope.launch { settings.flow.map { it.briefing }.distinctUntilChanged().collect { runCatching { dev.ciel.app.platform.DailyScheduler.arm(context, this@AppGraph) } } }
         // Emergency stop: silence Ciel, cancel any pending confirmation, stop listening.
         emergencyStop.addListener { _ ->
             appScope.launch(Dispatchers.Main) {

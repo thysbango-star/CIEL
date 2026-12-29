@@ -96,6 +96,7 @@ fun TasksScreen() {
                 }
             }
         }
+        item { ScheduledPanel() }
         item {
             FlowRow(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TaskFilter.values().forEach { f ->
@@ -259,4 +260,33 @@ private fun NewTaskDialog(initial: TaskSpec, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+
+/** What is scheduled: reminders, the next morning briefing and game events ending soon. */
+@Composable
+private fun ScheduledPanel() {
+    val graph = CielApplication.graph
+    val settings by graph.settings.flow.collectAsStateWithLifecycle()
+    var items by remember { mutableStateOf<List<Pair<Long, String>>>(emptyList()) }
+    LaunchedEffect(settings.briefing) {
+        val now = System.currentTimeMillis()
+        val list = mutableListOf<Pair<Long, String>>()
+        graph.reminders.list().forEach { list += it.triggerAtMillis to "Reminder: ${it.text}" }
+        if (settings.briefing.enabled) {
+            val z = java.time.ZonedDateTime.now()
+            var next = z.withHour(settings.briefing.hour).withMinute(settings.briefing.minute).withSecond(0).withNano(0)
+            if (!next.isAfter(z)) next = next.plusDays(1)
+            list += next.toInstant().toEpochMilli() to "Morning briefing"
+        }
+        graph.gameProfiles.all().forEach { p -> p.events.forEach { e -> val end = e.endsAt; if (end != null && end > now) list += end to "${p.name}: ${e.name} ends" } }
+        items = list.sortedBy { it.first }.take(8)
+    }
+    if (items.isEmpty()) return
+    dev.ciel.app.ui.components.CielPanel(title = "Coming up") {
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("EEE HH:mm")
+        items.forEach { (at, what) ->
+            Text(java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(fmt) + "  " + what, color = CielColors.Text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }

@@ -140,6 +140,7 @@ class CapabilityChecker(private val context: Context) {
         if (has(Manifest.permission.READ_CONTACTS)) add(Capability.CONTACTS)
         if (has(Manifest.permission.SEND_SMS)) add(Capability.SMS)
         if (Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()) add(Capability.EXACT_ALARMS)
+        if (has(Manifest.permission.READ_CALENDAR)) add(Capability.CALENDAR)
     }
 
     fun has(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -222,7 +223,7 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val pending = goAsync()
         CielApplication.graph.appScope.launch {
-            try { CielApplication.graph.reminders.rearmAll() } finally { pending.finish() }
+            try { CielApplication.graph.reminders.rearmAll(); DailyScheduler.arm(context, CielApplication.graph) } finally { pending.finish() }
         }
     }
 }
@@ -231,6 +232,8 @@ object Notifications {
     const val REMINDERS = "reminders"
     const val SERVICES = "services"
     const val TASKS = "tasks"
+    const val BRIEFING = "briefing"
+    const val NUDGES = "nudges"
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -239,6 +242,12 @@ object Notifications {
             description = "Shown while Ciel is listening for her name or floating above other apps."
         })
         nm.createNotificationChannel(NotificationChannel(TASKS, "Task reports", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(BRIEFING, "Morning briefing", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Your day each morning: calendar, reminders, tasks and game events."
+        })
+        nm.createNotificationChannel(NotificationChannel(NUDGES, "Nudges", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Only when something matters: an event about to start, a double booking, a game event ending."
+        })
     }
 }
 

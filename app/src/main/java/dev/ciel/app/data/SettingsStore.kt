@@ -65,6 +65,7 @@ data class AppSettings(
     /** Shows URLs/models/headers editing for providers. Off for normal use. */
     val developerMode: Boolean = false,
     val tasks: dev.ciel.app.TaskSettings = dev.ciel.app.TaskSettings(),
+    val briefing: dev.ciel.engine.BriefingSettings = dev.ciel.engine.BriefingSettings(),
 )
 
 private val Context.dataStore by preferencesDataStore("ciel_settings")
@@ -106,6 +107,12 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
                 "retained" to s.memory.retainedCategories.map { it.name }
                 "allowInferred" to s.memory.allowInferredMemories
                 "taskTtlHours" to s.memory.taskMemoryTtlHours
+                "sensitive" to s.memory.includeSensitiveTopics
+            }
+            "briefing" to json {
+                "enabled" to s.briefing.enabled; "hour" to s.briefing.hour; "minute" to s.briefing.minute
+                "nudges" to s.briefing.nudges; "quietStart" to s.briefing.quietStartHour; "quietEnd" to s.briefing.quietEndHour
+                "muted" to s.briefing.mutedTopics.toList(); "maxPerDay" to s.briefing.maxNudgesPerDay
             }
             "voice" to json {
                 opt("voiceName", s.voice.voiceName)
@@ -174,7 +181,20 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
                         ?: MemoryCategory.values().toSet(),
                     allowInferredMemories = m?.get("allowInferred")?.bool ?: false,
                     taskMemoryTtlHours = m?.get("taskTtlHours")?.int ?: 24,
+                    includeSensitiveTopics = m?.get("sensitive")?.bool ?: false,
                 ),
+                briefing = o["briefing"]?.let { b ->
+                    dev.ciel.engine.BriefingSettings(
+                        enabled = b["enabled"]?.bool ?: true,
+                        hour = b["hour"]?.int?.coerceIn(0, 23) ?: 7,
+                        minute = b["minute"]?.int?.coerceIn(0, 59) ?: 30,
+                        nudges = b["nudges"]?.bool ?: true,
+                        quietStartHour = b["quietStart"]?.int?.coerceIn(0, 23) ?: 22,
+                        quietEndHour = b["quietEnd"]?.int?.coerceIn(0, 23) ?: 7,
+                        mutedTopics = b["muted"]?.array?.mapNotNull { it.string }?.toSet() ?: emptySet(),
+                        maxNudgesPerDay = b["maxPerDay"]?.int?.coerceIn(0, 30) ?: 6,
+                    )
+                } ?: dev.ciel.engine.BriefingSettings(),
                 voice = VoiceSettings(
                     voiceName = v?.get("voiceName")?.string,
                     speechRate = v?.get("speechRate")?.number?.toFloat() ?: 1f,

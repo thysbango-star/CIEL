@@ -200,6 +200,7 @@ fun PermissionsScreen() {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++; graph.capabilitiesChanged() }
+    val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++; graph.capabilitiesChanged() }
     val caps = graph.capabilities
     LaunchedEffect(refresh) { graph.capabilitiesChanged() }
 
@@ -217,6 +218,8 @@ fun PermissionsScreen() {
                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
             Entry("Contacts", "Find the right recipient when you say \"message John\". Ambiguous names are always confirmed with you.", caps.has(Manifest.permission.READ_CONTACTS)) { launcher.launch(Manifest.permission.READ_CONTACTS) },
             Entry("Send SMS", "Send text messages after you approve the exact text and recipient.", caps.has(Manifest.permission.SEND_SMS)) { launcher.launch(Manifest.permission.SEND_SMS) },
+            Entry("Calendar", "Your morning briefing, \"what's on today?\", and adding events. Ciel asks before adding anything; your calendar never leaves the phone except as part of a question you ask.", caps.has(Manifest.permission.READ_CALENDAR) && caps.has(Manifest.permission.WRITE_CALENDAR)) {
+                calendarLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) },
             Entry("Exact alarms", "Reminders fire on time instead of a few minutes late.", dev.ciel.skills.Capability.EXACT_ALARMS in caps.granted()) {
                 if (Build.VERSION.SDK_INT >= 31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))) },
         )

@@ -118,6 +118,7 @@ fun MemoryScreen() {
             CielPanel(title = "Memory settings") {
                 Toggle("Memory enabled", settings.memory.enabled) { v -> scope.launch { graph.settings.update { it.copy(memory = it.memory.copy(enabled = v)) } } }
                 Toggle("Ciel may save things she infers", settings.memory.allowInferredMemories) { v -> scope.launch { graph.settings.update { it.copy(memory = it.memory.copy(allowInferredMemories = v)) } } }
+                Toggle("Include sensitive topics (health, beliefs, politics, sexuality…)", settings.memory.includeSensitiveTopics) { v -> scope.launch { graph.settings.update { it.copy(memory = it.memory.copy(includeSensitiveTopics = v)) } } }
                 Toggle("Share relevant memories with AI providers", settings.engine.shareMemoryWithProviders) { v -> scope.launch { graph.settings.update { it.copy(engine = it.engine.copy(shareMemoryWithProviders = v)) } } }
                 Text("Retain:", color = CielColors.Muted)
                 MemoryCategory.values().forEach { c ->
