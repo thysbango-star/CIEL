@@ -137,12 +137,29 @@ fun GameDashboard(pkg: String) {
             }
             TextButton(onClick = { saveQueue(q.copy(tasks = q.tasks + TaskType.values().filter { it != TaskType.FARM && it != TaskType.DISCOVER }.map { QueueTask(type = it) })) }) { Text("Add every activity") }
         }
+        ProgressPanel(pkg)
         RunLog(pkg)
         WhereAiRuns()
     }
 }
 
 /** The last run's log: what Ciel read, decided and changed at each step — for sending to a developer. */
+/** Streak, totals and achievements, from verified runs only. */
+@Composable
+private fun ProgressPanel(pkg: String) {
+    val graph = CielApplication.graph
+    val activity by graph.gameEngine.activity.collectAsStateWithLifecycle()
+    val p = remember(activity?.status) { dev.ciel.game.ProgressTracker.compute(graph.readProgress(pkg)) }
+    CielPanel(title = "Progress") {
+        if (p.runs == 0) { Text("No runs yet. Streaks and achievements appear after the first gameplay-manager run.", color = CielColors.Muted); return@CielPanel }
+        Text("Streak: ${p.currentStreakDays} day(s) · best ${p.bestStreakDays}", color = CielColors.Text)
+        Text("${p.runs} runs · ${p.fullQueues} clean sweeps · ${p.tasksDone} tasks done · ${p.verifiedRuns} runs verified", color = CielColors.Muted)
+        p.achievements.forEach { a ->
+            Text((if (a.unlockedAt != null) "★ " else "☆ ") + a.title + " — " + a.detail, color = if (a.unlockedAt != null) CielColors.Cyan else CielColors.Muted)
+        }
+    }
+}
+
 @Composable
 private fun RunLog(pkg: String) {
     val context = androidx.compose.ui.platform.LocalContext.current

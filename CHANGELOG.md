@@ -1,5 +1,19 @@
 # Changelog
 
+## Phone 0.6.0 · Windows 1.1.0 — 2026-12-30
+Features from the AI-assistant research (see "AI assistant features: research for Ciel").
+- **Morning briefing**: calendar, reminders, tasks needing you and game events ending soon, as a notification at your chosen time and on the Briefing screen. Built on the device; nothing invented.
+- **Nudges**: an event about to start, a double booking, a game event ending, a task that needs you. Once each, quiet hours, daily cap, mute any topic by voice ("mute nudges about Cookie Run").
+- **Calendar**: "what's on tomorrow?", free time, and adding events after you approve each one.
+- **Snap and ask**: camera button in the input bar; the phone's camera app takes the photo (no camera permission).
+- **Errands**: give several jobs at once; Ciel works through them in the background and notifies you as each finishes.
+- **Coming up** panel on Tasks: reminders, next briefing, game events.
+- **Sensitive topics** stay out of memory unless you allow them (Memory settings); Ciel tells you when she saves one.
+- **Image generation** with your OpenAI or Gemini connection, saved to Pictures/Ciel.
+- **Game progress**: streaks, totals and achievements from verified gameplay-manager runs.
+- **Phone ⇄ PC sync** of memories over home Wi-Fi, encrypted with a one-time 6-digit code; keys never sync.
+- **Windows**: Ctrl+Alt+C brings Ciel up from any app; push-to-talk voice with Windows' offline speech recognition; briefing and errands; tray notifications.
+
 ## Windows 1.0.0 — 2026-11-03
 - **Ciel for Windows** (new desktop app, see docs/WINDOWS.md): same persona, providers, memory and safety core as the phone.
 - Storage intelligence (drives, categories, largest files/folders, duplicates, scan history, exclusions) and permission-based clean-up (Low risk / Review / Protected, Recycle Bin, log).

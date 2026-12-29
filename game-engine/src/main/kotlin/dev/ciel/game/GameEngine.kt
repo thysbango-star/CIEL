@@ -175,6 +175,8 @@ class GameEngine(
     var answerer: TaskQuestionAnswerer? = null,
     /** Receives each finished run's log (package, text) so the app can keep it for sharing. */
     var runLogSink: (String, String) -> Unit = { _, _ -> },
+    /** Receives each finished gameplay-manager run (for streaks and achievements). */
+    var progressSink: (String, RunRecord) -> Unit = { _, _ -> },
 ) {
     private val _activity = MutableStateFlow<GameActivity?>(null)
     /** Live status for the activity notch: comes only from the running engine. */
@@ -366,6 +368,7 @@ class GameEngine(
         handle.plan(ordered.tasks.map { it.label }, "Each task ends at its stop rule; results verified on screen")
         _activity.update { it?.copy(stepCount = ordered.tasks.size) }
         val lines = mutableListOf<String>()
+        var totalVerified = 0
         var remaining = ordered.tasks
         var index = 0
         try {
@@ -396,6 +399,7 @@ class GameEngine(
                         stop != null && verifiedRuns == 0 -> GameActivity.ItemState.BLOCKED
                         else -> GameActivity.ItemState.DONE
                     }
+                    totalVerified += verifiedRuns
                     val note = if (task.type.repeating) "$verifiedRuns run(s) verified" + (stop?.let { "; stopped: $it" } ?: "") else stop
                     states[task.id] = GameActivity.QueueItem(task.label, state, note); publish()
                     lines += "${state.symbol} ${task.label}" + (note?.let { " — $it" } ?: "")
@@ -421,6 +425,7 @@ class GameEngine(
         _activity.update { it?.copy(status = if (allDone) GameActivity.Status.FINISHED else GameActivity.Status.FAILED, currentAction = if (allDone) "Queue complete" else "Queue finished — some tasks need attention",
             finalReport = text, needsAttention = !allDone, nextAction = null) }
         r.channel.say(false, text)
+        runCatching { progressSink(packageName, RunRecord(System.currentTimeMillis(), done, ordered.tasks.size, totalVerified)) }
         return dev.ciel.task.TaskResult(allDone, text, verified = allDone)
     }
 

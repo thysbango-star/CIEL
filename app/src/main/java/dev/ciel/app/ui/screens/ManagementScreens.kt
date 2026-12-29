@@ -129,6 +129,7 @@ fun MemoryScreen() {
                 Text("Passwords, card numbers, one-time codes, ID numbers and API keys are never stored.", color = CielColors.Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
+        item { SyncWithPcPanel() }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(newText, { newText = it }, Modifier.weight(1f), label = { Text("Add a memory") })
@@ -233,5 +234,38 @@ fun SkillsScreen() {
                 try { graph.installSkill(json); install = false } catch (e: IllegalArgumentException) { error = e.message }
             }) { Text("Install") } },
             dismissButton = { TextButton(onClick = { install = false }) { Text("Cancel") } })
+    }
+}
+
+
+/** Phone ⇄ PC memory sync: the PC shows its address and a pairing code; enter them here. */
+@Composable
+private fun SyncWithPcPanel() {
+    val graph = CielApplication.graph
+    val scope = rememberCoroutineScope()
+    val prefs = remember { graph.context.getSharedPreferences("ciel_sync", android.content.Context.MODE_PRIVATE) }
+    var address by remember { mutableStateOf(prefs.getString("address", "") ?: "") }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    CielPanel(title = "Sync with PC") {
+        Text("On Ciel for Windows open Memory → Start sync. Enter the address and 6-digit code it shows. Both must be on the same Wi-Fi. Only memories sync — never keys or passwords.", color = CielColors.Muted)
+        androidx.compose.material3.OutlinedTextField(address, { address = it.trim() }, singleLine = true, label = { Text("PC address, e.g. 192.168.1.20") })
+        androidx.compose.material3.OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, singleLine = true, label = { Text("Pairing code") },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
+        androidx.compose.material3.Button(enabled = !busy && address.isNotBlank() && code.length == 6, onClick = {
+            busy = true; result = null
+            scope.launch {
+                result = try {
+                    val r = dev.ciel.memory.MemorySync(graph.memory).syncWith(graph.http, address, code)
+                    prefs.edit().putString("address", address).apply()
+                    "Synced. ${r.sent} new memory(ies) to the PC, ${r.received} new to this phone." + if (r.skipped > 0) " ${r.skipped} skipped (sensitive or turned off)." else ""
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                    "Couldn't sync: " + (e.message ?: "unknown error").take(200)
+                }
+                busy = false
+            }
+        }) { Text(if (busy) "Syncing…" else "Sync now") }
+        result?.let { Text(it, color = CielColors.Text) }
     }
 }

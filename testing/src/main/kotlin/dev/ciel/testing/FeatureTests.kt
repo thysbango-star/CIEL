@@ -153,4 +153,69 @@ fun featureTests() = T.suite("features") {
         val script = dev.ciel.windows.VoiceInput.script(10, null)
         check("\$r.Recognize([TimeSpan]::FromSeconds(10))" in script && "§" !in script) { script }
     }
+
+    T.test("images: OpenAI picture saved and verified; Ollama-only setups get a clear explanation") {
+        val png = byteArrayOf(1, 2, 3, 4)
+        val http = FakeTransport { req ->
+            check(req.url == "https://api.openai.com/v1/images/generations" && req.headers["Authorization"] == "Bearer sk-test") { req.toString() }
+            dev.ciel.core.http.HttpResponse(200, "{\"data\":[{\"b64_json\":\"" + java.util.Base64.getEncoder().encodeToString(png) + "\"}]}")
+        }
+        fun source(vararg c: dev.ciel.ai.ProviderConfig) = object : dev.ciel.engine.ProviderSource {
+            override fun configs() = c.toList()
+            override fun apiKey(providerId: String) = "sk-test"
+        }
+        val openai = dev.ciel.ai.ProviderConfig("openai:1", "OpenAI", dev.ciel.ai.ProtocolKind.OPENAI_CHAT_COMPLETIONS, "https://api.openai.com/v1", "gpt-5")
+        val ollama = dev.ciel.ai.ProviderConfig("ollama:1", "Ollama", dev.ciel.ai.ProtocolKind.OPENAI_CHAT_COMPLETIONS, "http://localhost:11434/v1", "llama3")
+        var saved: ByteArray? = null
+        val store = object : dev.ciel.engine.ImageStore {
+            override suspend fun saveImage(fileName: String, mimeType: String, bytes: ByteArray): String { saved = bytes; return "Pictures/Ciel/$fileName" }
+        }
+        val skill = dev.ciel.engine.ImageSkill(dev.ciel.engine.ImageGenerator(source(ollama, openai), http), store) { 42L }
+        val out = skill.invoke("generate_image", json { "prompt" to "a crystal" }, skillCtx())
+        check(out.success && "Pictures/Ciel/ciel-42.png" in out.content && saved.contentEquals(png)) { out.content }
+        val none = dev.ciel.engine.ImageSkill(dev.ciel.engine.ImageGenerator(source(ollama), http), store).invoke("generate_image", json { "prompt" to "x" }, skillCtx())
+        check(!none.success && "OpenAI or Google Gemini" in none.content) { none.content }
+    }
+
+    T.test("game progress: streaks, totals and achievements from verified runs; round-trips") {
+        val recs = listOf(
+            dev.ciel.game.RunRecord(at("2026-12-26", "10:00"), 3, 4, 10),
+            dev.ciel.game.RunRecord(at("2026-12-27", "10:00"), 4, 4, 12),
+            dev.ciel.game.RunRecord(at("2026-12-28", "10:00"), 2, 4, 5),
+            dev.ciel.game.RunRecord(at("2026-12-30", "06:00"), 4, 4, 9),
+        )
+        val p = dev.ciel.game.ProgressTracker.compute(recs, now, zone)
+        eq(3, p.bestStreakDays, "best"); eq(1, p.currentStreakDays, "current")
+        eq(2, p.fullQueues); eq(13, p.tasksDone); eq(36, p.verifiedRuns)
+        val ids = p.unlocked.map { it.id }
+        check("first_run" in ids && "first_full" in ids && "streak_3" in ids && "streak_7" !in ids) { ids.toString() }
+        eq(at("2026-12-27", "10:00"), p.achievements.first { it.id == "first_full" }.unlockedAt)
+        eq(recs, dev.ciel.game.ProgressTracker.decode(dev.ciel.game.ProgressTracker.encode(recs)))
+        eq(0, dev.ciel.game.ProgressTracker.compute(emptyList(), now, zone).runs)
+    }
+
+    T.test("sync: encrypted with the pairing code; wrong code refused; memories merge both ways; keys never travel") {
+        val env = dev.ciel.memory.SyncCrypto.encrypt("123456", "hello")
+        eq("hello", dev.ciel.memory.SyncCrypto.decrypt("123456", env))
+        eq(null, dev.ciel.memory.SyncCrypto.decrypt("654321", env))
+        check("hello" !in env)
+        val phone = MemoryManager(InMemoryMemoryRepository()); val pc = MemoryManager(InMemoryMemoryRepository())
+        phone.remember("User prefers metric units", MemoryCategory.PREFERENCE)
+        pc.remember("Favourite game is Minecraft on the PC", MemoryCategory.GAME)
+        val pcSync = dev.ciel.memory.MemorySync(pc)
+        var lastBody = ""
+        val http = FakeTransport { req ->
+            lastBody = req.body ?: ""
+            val reply = kotlinx.coroutines.runBlocking { pcSync.answer("123456", req.body ?: "") }
+            if (reply == null) dev.ciel.core.http.HttpResponse(403, "") else dev.ciel.core.http.HttpResponse(200, reply)
+        }
+        val report = dev.ciel.memory.MemorySync(phone).syncWith(http, "192.168.1.20", "123456")
+        eq(1, report.sent); eq(1, report.received)
+        check("metric" !in lastBody) { "plain text on the wire" }
+        check(phone.search("Minecraft").isNotEmpty() && pc.search("metric units").isNotEmpty())
+        val wrong = throws<IllegalStateException> { kotlinx.coroutines.runBlocking { dev.ciel.memory.MemorySync(phone).syncWith(http, "192.168.1.20", "000000") } }
+        check("pairing code" in (wrong.message ?: "")) { wrong.message ?: "" }
+        eq("http://192.168.1.20:8765/ciel-sync", dev.ciel.memory.MemorySync.normalise("192.168.1.20"))
+        throws<IllegalArgumentException> { dev.ciel.memory.MemorySync.normalise("example.com") }
+    }
 }

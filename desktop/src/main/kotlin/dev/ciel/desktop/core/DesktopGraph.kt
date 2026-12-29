@@ -138,6 +138,7 @@ class DesktopGraph(val secrets: SecretStore, private val moveToTrash: (File) -> 
     val gateway = LlmGateway(providerSource, http, usage)
     val connectionWizard = ConnectionWizard(http)
     val memory = MemoryManager(FileMemoryRepository())
+    val syncServer = SyncServer(dev.ciel.memory.MemorySync(memory), scope)
 
     val pc = WindowsServices(shell, windows, KnownLocations.fromEnvironment(), DesktopPaths.dataDir, moveToTrash,
         { settings.current.autonomy }, { settings.current.gameProfiles },
@@ -172,6 +173,14 @@ class DesktopGraph(val secrets: SecretStore, private val moveToTrash: (File) -> 
         register(WindowsPcSkill(pc))
         register(dev.ciel.engine.BriefingSkill(briefing, { settings.current.mutedTopics }, { m -> settings.update { it.copy(mutedTopics = m) } }))
         register(dev.ciel.engine.ErrandSkill(errands))
+        register(dev.ciel.engine.ImageSkill(dev.ciel.engine.ImageGenerator(providerSource, http), object : dev.ciel.engine.ImageStore {
+            override suspend fun saveImage(fileName: String, mimeType: String, bytes: ByteArray): String {
+                val dir = File(System.getProperty("user.home"), "Pictures/Ciel").apply { mkdirs() }
+                val f = File(dir, fileName).apply { writeBytes(bytes) }
+                if (f.length() != bytes.size.toLong()) throw IllegalStateException("The saved picture could not be verified.")
+                return f.absolutePath
+            }
+        }))
     }
 
     val engine: CielEngine = CielEngine(

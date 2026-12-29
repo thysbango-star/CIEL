@@ -216,6 +216,7 @@ fun MemoryScreen(graph: DesktopGraph) {
             }
             note?.let { Text(it, color = C.accent) }
         }
+        item { SyncPanel(graph) }
         items(items) { m ->
             Row(Modifier.fillMaxWidth().background(C.panel, RoundedCornerShape(12.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -225,6 +226,23 @@ fun MemoryScreen(graph: DesktopGraph) {
                 TextButton(onClick = { scope.launch { graph.memory.forget(m.id) } }) { Text("Forget", color = C.danger) }
             }
         }
+    }
+}
+
+/** Phone ⇄ PC memory sync over the home network, protected by a one-time pairing code. */
+@Composable
+fun SyncPanel(graph: DesktopGraph) {
+    val st by graph.syncServer.state.collectAsState()
+    Panel(title = "Sync with Ciel on your phone") {
+        Text("Memories go both ways, encrypted with the pairing code. API keys, passwords and settings never sync.", color = C.muted)
+        if (st.running) {
+            Text("Pairing code: ${st.code}", color = C.accent, style = MaterialTheme.typography.headlineSmall)
+            Text("On the phone: Settings → Sync with PC → enter " + (st.addresses.firstOrNull() ?: "this PC's address") + " and the code.", color = C.text)
+            if (st.addresses.size > 1) Text("Other addresses of this PC: " + st.addresses.drop(1).joinToString(), color = C.muted)
+            Text("If Windows asks whether to allow Ciel on private networks, choose Allow. Closes by itself after 10 minutes.", color = C.muted)
+            OutlinedButton(onClick = { graph.syncServer.stop("Stopped.") }) { Text("Stop") }
+        } else Button(onClick = { graph.syncServer.start() }) { Text("Start sync") }
+        st.message?.let { Text(it, color = C.text) }
     }
 }
 

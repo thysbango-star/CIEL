@@ -24,7 +24,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Ciel"
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
             description = "Ciel — personal AI assistant for Windows"
             vendor = "Project Ciel"
             includeAllModules = true

@@ -237,3 +237,27 @@ object ErrandNotifier {
         runCatching { context.getSystemService(NotificationManager::class.java).notify(("errand" + o.job).hashCode(), n) }
     }
 }
+
+/** Pictures/Ciel via MediaStore (no storage permission needed on Android 10+). */
+class MediaStoreImageStore(private val context: Context) : dev.ciel.engine.ImageStore {
+    override suspend fun saveImage(fileName: String, mimeType: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Ciel")
+            }
+            val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Android did not create the picture.")
+            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: throw IllegalStateException("Could not write the picture.")
+            val back = context.contentResolver.openInputStream(uri)?.use { it.readBytes().size } ?: -1
+            if (back != bytes.size) throw IllegalStateException("The saved picture could not be verified.")
+            "Pictures/Ciel/$fileName"
+        } else {
+            val dir = java.io.File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), "Ciel").apply { mkdirs() }
+            val f = java.io.File(dir, fileName).apply { writeBytes(bytes) }
+            if (f.length() != bytes.size.toLong()) throw IllegalStateException("The saved picture could not be verified.")
+            f.absolutePath
+        }
+    }
+}

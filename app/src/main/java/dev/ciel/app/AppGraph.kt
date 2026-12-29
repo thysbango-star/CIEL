@@ -119,6 +119,8 @@ class AppGraph(val context: Context) {
     val gameEngine = GameEngine(gameProfiles, AndroidInstalledPackages(context), { gameAgent() }, { settings.current.allowScreenshots }, confirmations).apply {
         // Each finished game run's log is kept on the phone so the user can share it for diagnosis.
         runLogSink = { pkg, text -> runCatching { java.io.File(context.filesDir, "game-logs").apply { mkdirs() }.resolve("$pkg.txt").writeText(text) } }
+        // Each finished run is added to the game's progress (streaks and achievements).
+        progressSink = { pkg, rec -> runCatching { val f = progressFile(pkg); f.writeText(dev.ciel.game.ProgressTracker.encode(readProgress(pkg) + rec)) } }
         // Questions asked while a game task runs are answered by the fast model from live context;
         // the task keeps running (non-blocking communication).
         answerer = dev.ciel.game.TaskQuestionAnswerer { ctx, question ->
@@ -132,6 +134,10 @@ class AppGraph(val context: Context) {
             runCatching { gateway.call(ordered, request, stream = false).second.text }.getOrNull()
         }
     }
+
+    private fun progressFile(pkg: String) = java.io.File(context.filesDir, "game-progress").apply { mkdirs() }.resolve("$pkg.json")
+    fun readProgress(pkg: String): List<dev.ciel.game.RunRecord> =
+        runCatching { dev.ciel.game.ProgressTracker.decode(progressFile(pkg).readText()) }.getOrDefault(emptyList())
 
     /**
      * A message for the running game task (from the notch, voice or chat). Control words act at
@@ -188,6 +194,7 @@ class AppGraph(val context: Context) {
         register(dev.ciel.engine.BriefingSkill(briefing, { settings.current.briefing.mutedTopics },
             { muted -> appScope.launch { settings.update { it.copy(briefing = it.briefing.copy(mutedTopics = muted)) } } }))
         register(dev.ciel.engine.ErrandSkill(errands))
+        register(dev.ciel.engine.ImageSkill(dev.ciel.engine.ImageGenerator(providerSource, http), dev.ciel.app.platform.MediaStoreImageStore(context)))
     }
     private val userSkillsDir = File(context.filesDir, "skills").apply { mkdirs() }
 
