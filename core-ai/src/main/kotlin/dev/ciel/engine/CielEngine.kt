@@ -69,9 +69,11 @@ class CielEngine(
         userText: String,
         images: List<ImageInput> = emptyList(),
         mode: ReasoningMode = ReasoningMode.CONVERSE,
+        /** Tools not offered for this request (e.g. errands may not start more errands). */
+        excludeTools: Set<String> = emptySet(),
     ): Flow<EngineEvent> = channelFlow {
         val job = launch {
-            try { run(history, userText, images, mode) { send(it) } }
+            try { run(history, userText, images, mode, excludeTools) { send(it) } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { send(EngineEvent.State(CielState.ERROR)); send(EngineEvent.Failure(e.message ?: e.toString())) }
         }
@@ -79,7 +81,7 @@ class CielEngine(
         job.join()
     }
 
-    private suspend fun run(history: List<ChatMessage>, userText: String, images: List<ImageInput>, mode: ReasoningMode, emit: suspend (EngineEvent) -> Unit) {
+    private suspend fun run(history: List<ChatMessage>, userText: String, images: List<ImageInput>, mode: ReasoningMode, excludeTools: Set<String>, emit: suspend (EngineEvent) -> Unit) {
         val s = settings()
         val generation = tasks.emergencyStop.currentGeneration()
 
@@ -124,7 +126,7 @@ class CielEngine(
         emit(EngineEvent.State(if (mode == ReasoningMode.ANALYSE || profile.complexity == Complexity.COMPLEX) CielState.ANALYSING else CielState.PROCESSING))
 
         // 4. Build the conversation.
-        val tools = registry.availableTools(online)
+        val tools = registry.availableTools(online).filter { it.name !in excludeTools }
         val memoryContext = if (s.shareMemoryWithProviders) memory?.contextFor(userText) else null
         val active = tasks.activeTasks().joinToString("\n") { "- ${it.id.take(8)}: ${it.objective} (${it.status}, ${it.currentStep ?: ""})" }
         val system = CielPersona.systemPrompt(s.persona, mode, online, tools.map { it.name },

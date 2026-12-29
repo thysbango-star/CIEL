@@ -66,7 +66,29 @@ data class MemorySettings(
     /** Ciel may save things it infers (not only explicit "remember X"). */
     val allowInferredMemories: Boolean = false,
     val taskMemoryTtlHours: Int = 24,
+    /** Health, beliefs, politics, sexuality, ethnicity etc. are kept out unless the user allows them. */
+    val includeSensitiveTopics: Boolean = false,
 )
+
+/**
+ * Personal topics people often don't want an assistant to keep (special categories of personal
+ * data): health, religion and beliefs, political views, sexuality, ethnicity, union membership,
+ * criminal record. Kept out of memory unless the user turns on "Include sensitive topics".
+ */
+object SensitiveTopics {
+    private val rules = listOf(
+        "health" to Regex("(?i)\\b(diagnos\\w*|illness|disease|disorder|medication|medicine|prescri\\w*|surgery|therapy|therapist|psychiatr\\w*|depress\\w*|anxiety|adhd|autis\\w*|diabet\\w*|cancer|hiv|pregnan\\w*|miscarriage|allerg\\w*|blood pressure|doctor said|my doctor|hospital|mental health|chronic|disabilit\\w*)\\b"),
+        "beliefs" to Regex("(?i)\\b(religio\\w*|christian|muslim|islam|jewish|judaism|hindu|buddhis\\w*|atheis\\w*|agnostic|church|mosque|synagogue|temple|pray\\w*|faith)\\b"),
+        "political views" to Regex("(?i)\\b(vote[sd]? for|voting for|political view\\w*|my party|democrat|republican|socialis\\w*|communis\\w*|labour party|anc\\b|da party|eff\\b)"),
+        "sexuality" to Regex("(?i)\\b(gay|lesbian|bisexual|transgender|queer|sexual orientation|sex life|asexual|pansexual)\\b"),
+        "ethnicity" to Regex("(?i)\\b(my race|my ethnicity|ethnic background|i am (black|white|coloured|asian|indian)\\b)"),
+        "union membership" to Regex("(?i)\\b(trade union|union member\\w*)\\b"),
+        "criminal record" to Regex("(?i)\\b(criminal record|convicted|arrested|prison sentence|parole)\\b"),
+    )
+
+    /** The sensitive topic [text] is about, or null. */
+    fun check(text: String): String? = rules.firstOrNull { it.second.containsMatchIn(text) }?.first
+}
 
 /**
  * Detects content that should never be stored: passwords, card numbers, one-time codes,
@@ -102,7 +124,8 @@ class MemoryManager(
     fun observe(): Flow<List<MemoryItem>> = repo.observeAll()
 
     sealed class SaveResult {
-        data class Saved(val item: MemoryItem) : SaveResult()
+        /** [sensitiveTopic] is set when the user allowed sensitive topics and this is one. */
+        data class Saved(val item: MemoryItem, val sensitiveTopic: String? = null) : SaveResult()
         data class Rejected(val reason: String) : SaveResult()
     }
 
@@ -112,6 +135,9 @@ class MemoryManager(
         if (category !in s.retainedCategories) return SaveResult.Rejected("${category.label} memories are turned off in settings.")
         if (source == "ciel" && !s.allowInferredMemories) return SaveResult.Rejected("Saving inferred memories is turned off.")
         SensitiveDataFilter.check(content)?.let { return SaveResult.Rejected("Not stored: it appears to contain $it.") }
+        val topic = SensitiveTopics.check(content)
+        if (topic != null && !s.includeSensitiveTopics) return SaveResult.Rejected(
+            "Not stored: it's about $topic, a sensitive topic. The user can allow this in Settings → Memory → Include sensitive topics.")
         val trimmed = content.trim().take(2000)
         // De-duplicate near-identical memories by updating instead of inserting.
         val existing = repo.all().firstOrNull { it.category == category && similarity(it.content, trimmed) >= 0.75 }
@@ -119,7 +145,7 @@ class MemoryManager(
             ?: MemoryItem(category = category, content = trimmed, tags = tags, source = source, createdAt = clock(), updatedAt = clock(),
                 expiresAt = if (category == MemoryCategory.TASK) clock() + s.taskMemoryTtlHours * 3_600_000L else null)
         repo.upsert(item)
-        return SaveResult.Saved(item)
+        return SaveResult.Saved(item, topic)
     }
 
     suspend fun edit(id: String, content: String): SaveResult {
@@ -201,7 +227,8 @@ class MemorySkill(private val memory: MemoryManager) : Skill {
         "remember" -> {
             val cat = runCatching { MemoryCategory.valueOf(args.reqStr("category").uppercase()) }.getOrDefault(MemoryCategory.PREFERENCE)
             when (val r = memory.remember(args.reqStr("content"), cat, source = if (args["inferred"]?.bool == true) "ciel" else "user")) {
-                is MemoryManager.SaveResult.Saved -> ToolOutcome.ok("Stored in ${cat.label}.", verified = true)
+                is MemoryManager.SaveResult.Saved -> ToolOutcome.ok("Stored in ${cat.label}." +
+                    (r.sensitiveTopic?.let { " Note: this is about $it, a sensitive topic — tell the user you saved it and that they can delete it in Memory." } ?: ""), verified = true)
                 is MemoryManager.SaveResult.Rejected -> ToolOutcome.fail(r.reason)
             }
         }

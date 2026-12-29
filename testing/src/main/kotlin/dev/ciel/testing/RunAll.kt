@@ -17,6 +17,7 @@ fun main() {
     localProviderTests()
     gameQueueTests()
     windowsTests()
+    featureTests()
     val failed = T.runAll()
     exitProcess(if (failed == 0) 0 else 1)
 }

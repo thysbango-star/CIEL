@@ -9,7 +9,7 @@ import dev.ciel.task.TaskManager
 /** Android permissions / capabilities a skill needs. Mapped to real permissions in the app. */
 enum class Capability {
     INTERNET, ACCESSIBILITY, OVERLAY, MICROPHONE, NOTIFICATIONS_POST, NOTIFICATION_ACCESS,
-    CONTACTS, SMS, EXACT_ALARMS, SCREENSHOT,
+    CONTACTS, SMS, EXACT_ALARMS, SCREENSHOT, CALENDAR, CAMERA,
 }
 
 /**
