@@ -174,6 +174,21 @@ class AppGraph(val context: Context) {
     )
     val errands: dev.ciel.engine.ErrandRunner = dev.ciel.engine.ErrandRunner({ engine }, tasks) { o -> dev.ciel.app.platform.ErrandNotifier.post(context, o) }
 
+    // ---- Discord requests, Spotify and YouTube
+    val discordBoard = dev.ciel.comms.RequestBoard(dev.ciel.app.platform.FileBoardStore(context))
+    val mediaLauncher = dev.ciel.app.platform.AndroidMediaLauncher(context)
+    val spotify = dev.ciel.skills.builtin.SpotifyClient(http, {
+        val id = vault.get(KeyVault.SPOTIFY_ID); val secret = vault.get(KeyVault.SPOTIFY_SECRET)
+        if (id.isNullOrBlank() || secret.isNullOrBlank()) null else id to secret
+    })
+    val youtube = dev.ciel.skills.builtin.YouTubeClient(http) { vault.get(KeyVault.YOUTUBE_KEY)?.takeIf { it.isNotBlank() } }
+
+    /** A new Discord request: a notification right away (if on), and it joins the briefing. */
+    fun onDiscordRequest(item: dev.ciel.comms.BoardItem) {
+        if (!settings.current.discordNotify || item.kind == dev.ciel.comms.RequestKind.MENTION) return
+        dev.ciel.app.platform.DailyScheduler.postNudge(context, "discord|" + item.id, "${item.from} asked you", item.message.take(200) + "\n(${item.where})")
+    }
+
     // ---- skills
     val skills: SkillRegistry = SkillRegistry { capabilities.granted() }.apply {
         register(CalculateSkill())
@@ -194,6 +209,9 @@ class AppGraph(val context: Context) {
         register(dev.ciel.engine.BriefingSkill(briefing, { settings.current.briefing.mutedTopics },
             { muted -> appScope.launch { settings.update { it.copy(briefing = it.briefing.copy(mutedTopics = muted)) } } }))
         register(dev.ciel.engine.ErrandSkill(errands))
+        register(dev.ciel.comms.DiscordBoardSkill(discordBoard, dev.ciel.app.platform.DiscordWatcher))
+        register(dev.ciel.skills.builtin.MusicSkill(spotify, mediaLauncher))
+        register(dev.ciel.skills.builtin.VideoSkill(youtube, mediaLauncher))
         register(dev.ciel.engine.ImageSkill(dev.ciel.engine.ImageGenerator(providerSource, http), dev.ciel.app.platform.MediaStoreImageStore(context)))
     }
     private val userSkillsDir = File(context.filesDir, "skills").apply { mkdirs() }

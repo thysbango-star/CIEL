@@ -66,6 +66,9 @@ data class AppSettings(
     val developerMode: Boolean = false,
     val tasks: dev.ciel.app.TaskSettings = dev.ciel.app.TaskSettings(),
     val briefing: dev.ciel.engine.BriefingSettings = dev.ciel.engine.BriefingSettings(),
+    val discordMentions: dev.ciel.comms.MentionSettings = dev.ciel.comms.MentionSettings(),
+    /** Notify straight away when someone asks something of you on Discord. */
+    val discordNotify: Boolean = true,
 )
 
 private val Context.dataStore by preferencesDataStore("ciel_settings")
@@ -108,6 +111,10 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
                 "allowInferred" to s.memory.allowInferredMemories
                 "taskTtlHours" to s.memory.taskMemoryTtlHours
                 "sensitive" to s.memory.includeSensitiveTopics
+            }
+            "discord" to json {
+                "names" to s.discordMentions.names; "everyone" to s.discordMentions.includeEveryone
+                "dms" to s.discordMentions.includeDirectMessages; "notify" to s.discordNotify
             }
             "briefing" to json {
                 "enabled" to s.briefing.enabled; "hour" to s.briefing.hour; "minute" to s.briefing.minute
@@ -183,6 +190,10 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
                     taskMemoryTtlHours = m?.get("taskTtlHours")?.int ?: 24,
                     includeSensitiveTopics = m?.get("sensitive")?.bool ?: false,
                 ),
+                discordMentions = o["discord"]?.let { d ->
+                    dev.ciel.comms.MentionSettings(d["names"]?.array?.mapNotNull { it.string } ?: emptyList(), d["everyone"]?.bool ?: false, d["dms"]?.bool ?: true)
+                } ?: dev.ciel.comms.MentionSettings(),
+                discordNotify = o["discord"]?.get("notify")?.bool ?: true,
                 briefing = o["briefing"]?.let { b ->
                     dev.ciel.engine.BriefingSettings(
                         enabled = b["enabled"]?.bool ?: true,

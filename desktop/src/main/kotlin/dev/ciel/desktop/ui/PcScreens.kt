@@ -573,6 +573,7 @@ fun ConnectionsScreen(graph: DesktopGraph) {
                 }
             }
         }
+        item { MusicVideoKeys(graph) }
         item {
             Panel(title = "Internet & research") {
                 Muted("Built-in search (DuckDuckGo + Wikipedia) works without a key. For better results add one of these.")
@@ -591,5 +592,45 @@ fun ConnectionsScreen(graph: DesktopGraph) {
                 searchNote?.let { Muted(it) }
             }
         }
+    }
+}
+
+
+/** Spotify and YouTube developer keys, encrypted for this Windows user. */
+@Composable
+private fun MusicVideoKeys(graph: DesktopGraph) {
+    val scope = rememberCoroutineScope()
+    var id by remember { mutableStateOf("") }
+    var secret by remember { mutableStateOf("") }
+    var yt by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf<String?>(null) }
+    var tick by remember { mutableStateOf(0) }
+    val hasSpotify = remember(tick) { graph.secrets.get("media:spotify:id") != null }
+    val hasYt = remember(tick) { graph.secrets.get("media:youtube:key") != null }
+    fun browse(u: String) = runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(u)) }
+    Panel(title = "Music & videos") {
+        Muted("Without keys Ciel opens Spotify or YouTube searches. With your own free developer keys she finds exact songs and videos.")
+        Text("Spotify" + if (hasSpotify) " — connected" else "", color = C.text)
+        TextButton(onClick = { browse("https://developer.spotify.com/dashboard") }) { Text("Create an app at developer.spotify.com ↗") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(id, { id = it.trim() }, Modifier.weight(1f), singleLine = true, label = { Text("Client ID") })
+            OutlinedTextField(secret, { secret = it.trim() }, Modifier.weight(1f), singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), label = { Text("Client secret") })
+            Button(enabled = id.isNotBlank() && secret.isNotBlank(), onClick = {
+                graph.secrets.put("media:spotify:id", id); graph.secrets.put("media:spotify:secret", secret); id = ""; secret = ""; tick++
+                scope.launch { note = try { "Spotify works: " + (graph.spotify.tracks("Daft Punk", 1).firstOrNull()?.name ?: "?") } catch (e: Exception) { e.message } }
+            }) { Text("Save & test") }
+        }
+        Text("YouTube" + if (hasYt) " — connected" else "", color = C.text)
+        TextButton(onClick = { browse("https://console.cloud.google.com/apis/library/youtube.googleapis.com") }) { Text("Enable YouTube Data API v3 and create an API key ↗") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(yt, { yt = it.trim() }, Modifier.weight(1f), singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), label = { Text("YouTube API key") })
+            Button(enabled = yt.isNotBlank(), onClick = {
+                graph.secrets.put("media:youtube:key", yt); yt = ""; tick++
+                scope.launch { note = try { "YouTube works: " + (graph.youtube.search("lofi", 1).firstOrNull()?.title ?: "?") } catch (e: Exception) { e.message } }
+            }) { Text("Save & test") }
+        }
+        note?.let { Text(it, color = C.text) }
     }
 }

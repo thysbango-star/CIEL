@@ -122,6 +122,11 @@ object PhoneBriefingSources {
                 }
             }
         },
+        BriefingSource { _ ->
+            graph.discordBoard.open().filter { it.kind != dev.ciel.comms.RequestKind.MENTION }.take(10).map {
+                BriefItem(BriefKind.OTHER, "${it.from} asked: ${it.message.take(100)}", detail = it.where, topic = "discord ${it.where}".lowercase())
+            }
+        },
         BriefingSource { now ->
             graph.gameProfiles.all().flatMap { p ->
                 p.events.filter { (it.endsAt ?: 0L) > now }.map { e ->

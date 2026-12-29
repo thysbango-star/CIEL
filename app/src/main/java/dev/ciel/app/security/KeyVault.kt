@@ -83,5 +83,8 @@ class KeyVault(context: Context) {
         fun searchKeyName() = "search:key"
         fun searchKeyName(kind: String) = "search:key:$kind"
         fun discordWebhookName(name: String) = "discord:$name"
+        const val SPOTIFY_ID = "media:spotify:id"
+        const val SPOTIFY_SECRET = "media:spotify:secret"
+        const val YOUTUBE_KEY = "media:youtube:key"
     }
 }

@@ -173,9 +173,15 @@ class CielNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() { connected = true }
     override fun onListenerDisconnected() { connected = false }
 
+    override fun onNotificationRemoved(sbn: StatusBarNotification) { DiscordWatcher.onRemoved(sbn) }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val n = sbn.notification ?: return
         if (sbn.packageName == packageName) return
+        runCatching {
+            val g = dev.ciel.app.CielApplication.graph
+            DiscordWatcher.onPosted(this, sbn, { g.settings.current.discordMentions }, g.discordBoard) { item -> g.onDiscordRequest(item) }
+        }
         val isMessage = n.category == Notification.CATEGORY_MESSAGE || sbn.packageName in messagingApps
         if (!isMessage) return
         val extras = n.extras

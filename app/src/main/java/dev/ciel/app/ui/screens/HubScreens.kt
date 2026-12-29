@@ -95,6 +95,7 @@ fun SettingsHub(nav: NavHostController) {
             HubRow("Voice & Hey Ciel", if (s.wakeWordEnabled) "Hey Ciel is on · voice, speed, activation" else "Turn on \"Hey Ciel\" · voice, speed") { nav.go("voice") }
             HubRow("AI connection", if (s.providers.isEmpty()) "Not connected" else "${s.providers.map { it.id.substringBefore(':') }.distinct().size} provider(s) connected") { nav.go("connect") }
             HubRow("Briefing & nudges", if (s.briefing.enabled) "Each morning at %02d:%02d · nudges %s".format(s.briefing.hour, s.briefing.minute, if (s.briefing.nudges) "on" else "off") else "Morning briefing off") { nav.go("briefing") }
+            HubRow("Discord requests", graph.discordBoard.open().size.let { if (it == 0) "What people ask of you when they @mention you" else "$it open" }) { nav.go("discord") }
             HubRow("Memory", "What Ciel remembers, and what she may remember") { nav.go("memory") }
             HubRow("Skills", "Research, analysis, apps, messaging, games…") { nav.go("skills") }
             HubRow("Games", "Game profiles and automation permission") { nav.go("games") }

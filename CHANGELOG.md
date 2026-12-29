@@ -1,5 +1,10 @@
 # Changelog
 
+## Phone 0.6.1 · Windows 1.1.1 — 2026-12-30
+- **Discord requests board**: when someone @mentions you on Discord (or DMs you), Ciel adds it to a board — request, question or mention — with Done, Dismiss and Reply (through Discord's own notification reply, after you approve). Reads only Discord notifications on the phone: no Discord login or token. Instant notification for new requests; open ones join your briefing. "Ciel, what do people want from me on Discord?"
+- **Spotify**: "play something upbeat", "play Daft Punk – Digital Love", "find chill lofi songs", playlists by mood; play/pause/next. With your free Spotify developer keys Ciel opens the exact songs; without them she opens Spotify's search.
+- **YouTube**: find videos by genre or topic, short or long, and play them. With a YouTube Data API key Ciel picks the videos; without it she opens YouTube's search.
+
 ## Phone 0.6.0 · Windows 1.1.0 — 2026-12-30
 Features from the AI-assistant research (see "AI assistant features: research for Ciel").
 - **Morning briefing**: calendar, reminders, tasks needing you and game events ending soon, as a notification at your chosen time and on the Briefing screen. Built on the device; nothing invented.

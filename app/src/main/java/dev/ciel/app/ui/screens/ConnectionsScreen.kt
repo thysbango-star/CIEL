@@ -183,6 +183,8 @@ fun ConnectionsScreen(onDeveloper: () -> Unit) {
             null -> Unit
         }
 
+        MusicVideoPanel()
+
         if (settings.developerMode) TextButton(onClick = onDeveloper) { Text("Developer: edit models, URLs and headers", color = CielColors.Muted) }
         else Text("Advanced provider settings appear here when Developer mode is on (Settings → Developer).", color = CielColors.Muted, style = MaterialTheme.typography.labelSmall)
     }

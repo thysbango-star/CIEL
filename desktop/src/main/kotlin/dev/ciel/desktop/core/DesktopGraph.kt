@@ -162,6 +162,13 @@ class DesktopGraph(val secrets: SecretStore, private val moveToTrash: (File) -> 
     val errands: dev.ciel.engine.ErrandRunner = dev.ciel.engine.ErrandRunner({ engine }, tasks) { o -> errandEvents.tryEmit(o) }
     val errandEvents = kotlinx.coroutines.flow.MutableSharedFlow<dev.ciel.engine.ErrandOutcome>(extraBufferCapacity = 16)
 
+    val mediaLauncher = DesktopMediaLauncher(shell)
+    val spotify = dev.ciel.skills.builtin.SpotifyClient(http, {
+        val id = secrets.get("media:spotify:id"); val sec = secrets.get("media:spotify:secret")
+        if (id.isNullOrBlank() || sec.isNullOrBlank()) null else id to sec
+    })
+    val youtube = dev.ciel.skills.builtin.YouTubeClient(http) { secrets.get("media:youtube:key")?.takeIf { it.isNotBlank() } }
+
     val skills: SkillRegistry = SkillRegistry { setOf(Capability.INTERNET, Capability.NOTIFICATIONS_POST) }.apply {
         register(CalculateSkill())
         register(MemorySkill(memory))
@@ -173,6 +180,8 @@ class DesktopGraph(val secrets: SecretStore, private val moveToTrash: (File) -> 
         register(WindowsPcSkill(pc))
         register(dev.ciel.engine.BriefingSkill(briefing, { settings.current.mutedTopics }, { m -> settings.update { it.copy(mutedTopics = m) } }))
         register(dev.ciel.engine.ErrandSkill(errands))
+        register(dev.ciel.skills.builtin.MusicSkill(spotify, mediaLauncher))
+        register(dev.ciel.skills.builtin.VideoSkill(youtube, mediaLauncher))
         register(dev.ciel.engine.ImageSkill(dev.ciel.engine.ImageGenerator(providerSource, http), object : dev.ciel.engine.ImageStore {
             override suspend fun saveImage(fileName: String, mimeType: String, bytes: ByteArray): String {
                 val dir = File(System.getProperty("user.home"), "Pictures/Ciel").apply { mkdirs() }

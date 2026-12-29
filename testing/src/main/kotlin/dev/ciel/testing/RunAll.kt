@@ -18,6 +18,7 @@ fun main() {
     gameQueueTests()
     windowsTests()
     featureTests()
+    mediaTests()
     val failed = T.runAll()
     exitProcess(if (failed == 0) 0 else 1)
 }
