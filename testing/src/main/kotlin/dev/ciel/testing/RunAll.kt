@@ -19,6 +19,7 @@ fun main() {
     windowsTests()
     featureTests()
     mediaTests()
+    themeTests()
     val failed = T.runAll()
     exitProcess(if (failed == 0) 0 else 1)
 }
