@@ -36,6 +36,10 @@ data class DesktopSettings(
     val gameProfiles: List<GameProfile> = listOf(GameProfile.MINECRAFT),
     val scanExclusions: List<String> = emptyList(),
     val speakReplies: Boolean = false,
+    /** Ctrl+Alt+C anywhere in Windows brings Ciel up. */
+    val hotkey: Boolean = true,
+    /** Briefing/nudge topics the user muted. */
+    val mutedTopics: Set<String> = emptySet(),
 )
 
 /** Settings as one JSON file (no secrets in it: API keys live in [SecretStore]). */
@@ -50,7 +54,7 @@ class SettingsStore(private val file: File = File(DesktopPaths.dataDir, "setting
         file.writeText(json {
             "providers" to s.providers.map { ProviderConfigCodec.encode(it) }; opt("preferred", s.preferredProviderId)
             "theme" to s.theme; "address" to s.formOfAddress; "autonomy" to s.autonomy.name; "floating" to s.floatingAssistant
-            "overlay" to s.perfOverlay; opt("search", s.searchKind?.name); "speak" to s.speakReplies; "exclusions" to s.scanExclusions
+            "overlay" to s.perfOverlay; opt("search", s.searchKind?.name); "speak" to s.speakReplies; "exclusions" to s.scanExclusions; "hotkey" to s.hotkey; "muted" to s.mutedTopics.toList()
             "games" to s.gameProfiles.map { g -> json { "name" to g.name; "exe" to g.exeNames; "keep" to g.keep; "preset" to g.preset.name; "allow" to g.allowClose; "auto" to g.autoApprove; opt("marker", g.commandLineMarker) } }
         }.toString())
     }
@@ -62,7 +66,7 @@ class SettingsStore(private val file: File = File(DesktopPaths.dataDir, "setting
             preferredProviderId = o["preferred"]?.string, theme = o["theme"]?.string ?: "AZURE_CALM", formOfAddress = o["address"]?.string ?: "Master",
             autonomy = runCatching { Autonomy.valueOf(o["autonomy"]?.string ?: "") }.getOrDefault(Autonomy.ASSIST),
             floatingAssistant = o["floating"]?.bool ?: true, perfOverlay = o["overlay"]?.bool ?: false,
-            searchKind = o["search"]?.string?.let { runCatching { SearchProviderKind.valueOf(it) }.getOrNull() }, speakReplies = o["speak"]?.bool ?: false,
+            searchKind = o["search"]?.string?.let { runCatching { SearchProviderKind.valueOf(it) }.getOrNull() }, speakReplies = o["speak"]?.bool ?: false, hotkey = o["hotkey"]?.bool ?: true, mutedTopics = o["muted"]?.array.orEmpty().mapNotNull { it.string }.toSet(),
             scanExclusions = o["exclusions"]?.array.orEmpty().mapNotNull { it.string },
             gameProfiles = o["games"]?.array?.mapNotNull { g ->
                 GameProfile(g["name"]?.string ?: return@mapNotNull null, g["exe"]?.array.orEmpty().mapNotNull { it.string }, g["keep"]?.array.orEmpty().mapNotNull { it.string },

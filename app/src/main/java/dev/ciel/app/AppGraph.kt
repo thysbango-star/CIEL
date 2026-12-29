@@ -160,16 +160,16 @@ class AppGraph(val context: Context) {
     )
 
     // ---- daily briefing, nudges and errands
-    val briefing = dev.ciel.engine.BriefingService(
+    val briefing: dev.ciel.engine.BriefingService = dev.ciel.engine.BriefingService(
         sources = { dev.ciel.app.platform.PhoneBriefingSources.all(this) },
         settings = { settings.current.briefing },
         address = { settings.current.engine.persona.formOfAddress },
         store = dev.ciel.app.platform.PrefsNudgeStore(context),
     )
-    val errands = dev.ciel.engine.ErrandRunner({ engine }, tasks) { o -> dev.ciel.app.platform.ErrandNotifier.post(context, o) }
+    val errands: dev.ciel.engine.ErrandRunner = dev.ciel.engine.ErrandRunner({ engine }, tasks) { o -> dev.ciel.app.platform.ErrandNotifier.post(context, o) }
 
     // ---- skills
-    val skills = SkillRegistry { capabilities.granted() }.apply {
+    val skills: SkillRegistry = SkillRegistry { capabilities.granted() }.apply {
         register(CalculateSkill())
         register(MemorySkill(memory))
         register(SystemSkill())
@@ -192,7 +192,7 @@ class AppGraph(val context: Context) {
     private val userSkillsDir = File(context.filesDir, "skills").apply { mkdirs() }
 
     // ---- the central intelligence
-    val engine = CielEngine(
+    val engine: CielEngine = CielEngine(
         providers = providerSource, gateway = gateway, selector = selector, registry = skills, memory = memory,
         tasks = tasks, device = { guardedDevice }, confirm = confirmations,
         isOnline = { network.online.value }, settings = { settings.current.engine },

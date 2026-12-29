@@ -142,4 +142,15 @@ fun featureTests() = T.suite("features") {
         eq(listOf("check the weather", "draft a reply to Sam", "save it as a note"), ErrandSplitter.split("check the weather and then draft a reply to Sam; save it as a note."))
         eq(listOf("just one job"), ErrandSplitter.split("just one job"))
     }
+
+    T.test("windows voice: recognised text, silence and missing speech language are reported plainly") {
+        fun r(out: String, err: String = "") = dev.ciel.windows.VoiceInput.parse(dev.ciel.windows.ShellResult(0, out, err))
+        eq(dev.ciel.windows.VoiceInput.Result.Heard("open storage"), r("HEARD:open storage"))
+        eq(dev.ciel.windows.VoiceInput.Result.Nothing, r("NOTHING"))
+        val missing = r("ERROR:No recognizer of the required ID found.")
+        check(missing is dev.ciel.windows.VoiceInput.Result.Unavailable && "speech language" in missing.reason) { missing.toString() }
+        check(r("", "boom") is dev.ciel.windows.VoiceInput.Result.Unavailable)
+        val script = dev.ciel.windows.VoiceInput.script(10, null)
+        check("\$r.Recognize([TimeSpan]::FromSeconds(10))" in script && "§" !in script) { script }
+    }
 }

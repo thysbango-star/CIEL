@@ -104,8 +104,18 @@ fun main() {
         var dest by remember { mutableStateOf(Dest.HOME) }
         val icon = painterResource("ciel_core.webp")
         val theme = CielTheme.of(settings.theme)
+        val trayState = androidx.compose.ui.window.rememberTrayState()
+        var summonTick by remember { mutableStateOf(0) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { graph.summon.collect { mainOpen = true; dest = Dest.CHAT; summonTick++ } }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            graph.errandEvents.collect { o ->
+                trayState.sendNotification(androidx.compose.ui.window.Notification(
+                    if (o.success) "Report. Errand done" else "Notice. Errand needs you", o.job + "\n" + o.summary.take(180),
+                    if (o.success) androidx.compose.ui.window.Notification.Type.Info else androidx.compose.ui.window.Notification.Type.Warning))
+            }
+        }
 
-        Tray(icon = icon, tooltip = "Ciel", onAction = { mainOpen = true }, menu = {
+        Tray(state = trayState, icon = icon, tooltip = "Ciel (Ctrl+Alt+C)", onAction = { mainOpen = true }, menu = {
             Item("Open Ciel", onClick = { mainOpen = true })
             Item(if (graph.pc.gaming.isActive) "Turn off Gaming Mode" else "Gaming Mode…", onClick = { mainOpen = true; dest = Dest.GAMING })
             Item("Emergency stop", onClick = { graph.emergencyStop.trigger("tray") })
@@ -114,6 +124,10 @@ fun main() {
 
         if (mainOpen) Window(onCloseRequest = { mainOpen = false }, title = "Ciel", icon = icon,
             state = rememberWindowState(size = DpSize(1240.dp, 820.dp), position = WindowPosition(Alignment.Center))) {
+            // Ctrl+Alt+C: restore and bring the window to the front.
+            androidx.compose.runtime.LaunchedEffect(summonTick) {
+                if (summonTick > 0) { window.isMinimized = false; window.toFront(); window.requestFocus() }
+            }
             CielDesktopTheme(theme) {
                 Backdrop(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxSize()) {

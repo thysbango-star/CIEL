@@ -141,9 +141,21 @@ fun ChatScreen(graph: DesktopGraph) {
             OutlinedTextField(input, { input = it }, Modifier.weight(1f).heightIn(min = 56.dp, max = 180.dp).onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && !e.isShiftPressed) { send(); true } else false
             }, placeholder = { Text("Message Ciel (Enter to send, Shift+Enter for a new line)") }, maxLines = 8)
+            MicButton(graph)
             if (state != dev.ciel.engine.CielState.IDLE) OutlinedButton(onClick = { graph.conversation.stop() }, modifier = Modifier.padding(start = 8.dp)) { Text("Stop") }
             else Button(onClick = ::send, enabled = input.isNotBlank(), modifier = Modifier.padding(start = 8.dp)) { Text("Send") }
         }
+        val notice by graph.voiceNotice.collectAsState()
+        notice?.let { Text(it, color = C.amber, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/** Push-to-talk with Windows speech recognition; the mic is on only while this is listening. */
+@Composable
+fun MicButton(graph: DesktopGraph) {
+    val listening by graph.listening.collectAsState()
+    OutlinedButton(onClick = { graph.listenAndSend() }, enabled = !listening, modifier = Modifier.padding(start = 8.dp)) {
+        Text(if (listening) "Listening…" else "🎤 Speak")
     }
 }
 
@@ -239,11 +251,12 @@ fun SettingsScreen(graph: DesktopGraph) {
             SwitchRow("Floating assistant", "A small Ciel window on your desktop.", s.floatingAssistant) { v -> graph.settings.update { it.copy(floatingAssistant = v) } }
             SwitchRow("Performance overlay", "CPU, memory and GPU in a small always-on-top window.", s.perfOverlay) { v -> graph.settings.update { it.copy(perfOverlay = v) } }
             SwitchRow("Speak replies", "Uses Windows' own voices, on this PC.", s.speakReplies) { v -> graph.settings.update { it.copy(speakReplies = v) } }
+            SwitchRow("Ctrl+Alt+C brings up Ciel", if (graph.hotkey.error != null) graph.hotkey.error else "Works from any app. Takes effect after restarting Ciel.", s.hotkey) { v -> graph.settings.update { it.copy(hotkey = v) } }
         }
         Panel(title = "About") {
             Text("Data folder: ${DesktopPaths.dataDir.absolutePath}", color = C.muted)
             Text("API keys are encrypted with Windows (DPAPI) for your user account and never leave this PC.", color = C.muted)
-            Text("Not yet on Windows: voice input / \"Hey Ciel\", sync with Ciel on your phone (use Memory → Export/Import for now).", color = C.muted)
+            Text("Voice: press Speak (or 🎤 in Chat). It uses Windows' own offline speech recognition. \"Hey Ciel\" wake word is phone-only for now.", color = C.muted)
         }
     }
 }
@@ -273,6 +286,8 @@ fun FloatingAssistant(graph: DesktopGraph, theme: CielTheme, onOpen: () -> Unit)
                         }, placeholder = { Text("Ask Ciel…") }, singleLine = true)
                     }
                     Row {
+                        val listening by graph.listening.collectAsState()
+                        TextButton(onClick = { graph.listenAndSend() }, enabled = !listening) { Text(if (listening) "Listening…" else "Speak") }
                         TextButton(onClick = onOpen) { Text("Open") }
                         TextButton(onClick = { graph.emergencyStop.trigger("floating stop") }) { Text("Stop", color = C.danger) }
                         TextButton(onClick = { graph.settings.update { it.copy(floatingAssistant = false) } }) { Text("Hide", color = C.muted) }

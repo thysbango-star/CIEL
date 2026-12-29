@@ -143,7 +143,25 @@ class DesktopGraph(val secrets: SecretStore, private val moveToTrash: (File) -> 
         { settings.current.autonomy }, { settings.current.gameProfiles },
         { settings.current.scanExclusions.mapNotNull { runCatching { java.nio.file.Paths.get(it) }.getOrNull() } })
 
-    val skills = SkillRegistry { setOf(Capability.INTERNET, Capability.NOTIFICATIONS_POST) }.apply {
+    /** Morning briefing on the PC: tasks needing attention and PC health warnings. */
+    val briefing: dev.ciel.engine.BriefingService = dev.ciel.engine.BriefingService(
+        sources = { listOf(
+            dev.ciel.engine.BriefingSource { now ->
+                tasks.tasks.value.filter { (it.finishedAt ?: 0) > now - 86_400_000L && it.status == dev.ciel.task.TaskStatus.FAILED }
+                    .map { dev.ciel.engine.BriefItem(dev.ciel.engine.BriefKind.TASK, it.name, needsAttention = true, detail = it.report?.lineSequence()?.firstOrNull()?.take(120)) }
+            },
+            dev.ciel.engine.BriefingSource { _ ->
+                pc.health.check().filter { it.status == dev.ciel.windows.HealthStatus.ATTENTION }
+                    .map { dev.ciel.engine.BriefItem(dev.ciel.engine.BriefKind.PC, "${it.area}: ${it.detail}", topic = "pc ${it.area}".lowercase()) }
+            },
+        ) },
+        settings = { dev.ciel.engine.BriefingSettings(mutedTopics = settings.current.mutedTopics) },
+        address = { settings.current.formOfAddress },
+    )
+    val errands: dev.ciel.engine.ErrandRunner = dev.ciel.engine.ErrandRunner({ engine }, tasks) { o -> errandEvents.tryEmit(o) }
+    val errandEvents = kotlinx.coroutines.flow.MutableSharedFlow<dev.ciel.engine.ErrandOutcome>(extraBufferCapacity = 16)
+
+    val skills: SkillRegistry = SkillRegistry { setOf(Capability.INTERNET, Capability.NOTIFICATIONS_POST) }.apply {
         register(CalculateSkill())
         register(MemorySkill(memory))
         register(ResearchSkill({
@@ -152,9 +170,11 @@ class DesktopGraph(val secrets: SecretStore, private val moveToTrash: (File) -> 
             runCatching { SearchProviders.create(SearchConfig(kind, secrets.get("search:key:${kind.name}"), null), http) }.getOrNull()
         }, PageFetcher(http)))
         register(WindowsPcSkill(pc))
+        register(dev.ciel.engine.BriefingSkill(briefing, { settings.current.mutedTopics }, { m -> settings.update { it.copy(mutedTopics = m) } }))
+        register(dev.ciel.engine.ErrandSkill(errands))
     }
 
-    val engine = CielEngine(
+    val engine: CielEngine = CielEngine(
         providers = providerSource, gateway = gateway, selector = ProviderSelector(usage), registry = skills, memory = memory,
         tasks = tasks, device = { null }, confirm = confirmations, isOnline = { online() },
         settings = {
@@ -164,8 +184,34 @@ class DesktopGraph(val secrets: SecretStore, private val moveToTrash: (File) -> 
     )
     val conversation = Conversation(this)
 
+    // ---- voice input and the Ctrl+Alt+C hotkey
+    val voiceInput = dev.ciel.windows.VoiceInput(shell)
+    private val _listening = MutableStateFlow(false)
+    val listening: StateFlow<Boolean> = _listening.asStateFlow()
+    val voiceNotice = MutableStateFlow<String?>(null)
+
+    /** Push-to-talk: one recognition with Windows speech; what was heard is sent to Ciel. */
+    fun listenAndSend() {
+        if (_listening.value) return
+        _listening.value = true; voiceNotice.value = null
+        scope.launch {
+            try {
+                when (val r = voiceInput.listenOnce()) {
+                    is dev.ciel.windows.VoiceInput.Result.Heard -> conversation.send(r.text)
+                    dev.ciel.windows.VoiceInput.Result.Nothing -> voiceNotice.value = "I didn't catch anything."
+                    is dev.ciel.windows.VoiceInput.Result.Unavailable -> voiceNotice.value = r.reason
+                }
+            } finally { _listening.value = false }
+        }
+    }
+
+    /** Emits when the user presses Ctrl+Alt+C anywhere in Windows. */
+    val summon = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val hotkey = GlobalHotkey { summon.tryEmit(Unit) }
+
     init {
         emergencyStop.addListener { _ -> confirmations.cancelAll(); conversation.stop() }
+        if (settings.current.hotkey) hotkey.start()
     }
 
     /** Spoken replies with Windows' own voices (System.Speech), entirely on this PC. */
