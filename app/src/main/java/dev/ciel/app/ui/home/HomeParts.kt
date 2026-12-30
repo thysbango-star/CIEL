@@ -73,6 +73,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -206,6 +210,7 @@ fun MessageList(m: HomeModel, modifier: Modifier, console: Boolean = false, empt
 
 @Composable
 fun Bubble(m: MessageEntity) {
+    if (LocalLook.current.design == CielDesign.MODERN) { ModernBubble(m); return }
     val mine = m.role == "user"
     val shape = panelShape()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
@@ -236,8 +241,9 @@ fun QuickSkillRow(actions: HomeActions, modifier: Modifier = Modifier) {
     var pending by remember { mutableStateOf<QuickSkill?>(null) }
     LazyRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(quickSkills) { q ->
-            Text(q.label, color = CielColors.Cyan, style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.border(1.dp, CielColors.PanelBorder, panelShape()).clickable {
+            val modern = LocalLook.current.design == CielDesign.MODERN
+            Text(q.label, color = if (modern) CielColors.Text else CielColors.Cyan, style = if (modern) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
+                modifier = (if (modern) Modifier.background(dev.ciel.app.ui.components.modernCard(), CircleShape) else Modifier.border(1.dp, CielColors.PanelBorder, panelShape())).clickable {
                     if (q.prompt.endsWith(": ")) pending = q else actions.onSend(q.prompt, null, q.mode)
                 }.padding(horizontal = 12.dp, vertical = 8.dp))
         }
@@ -310,7 +316,70 @@ fun InputBar(actions: HomeActions, modifier: Modifier = Modifier, bigMic: Boolea
         }
     }
     val raphael = LocalLook.current.design == CielDesign.RAPHAEL
-    Column(modifier.fillMaxWidth().animateContentSize(tween(180))) {
+    if (LocalLook.current.design == CielDesign.MODERN) {
+        // Modern ask bar: one rounded card — text on top; attach, mode, mic and send below.
+        val shape = RoundedCornerShape(28.dp)
+        var attachMenu by remember { mutableStateOf(false) }
+        Column(modifier.fillMaxWidth().animateContentSize(tween(180))
+            .background(dev.ciel.app.ui.components.modernCard(), shape)
+            .border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(CielColors.Cyan.copy(alpha = 0.55f), CielColors.Ice.copy(alpha = 0.35f))), shape)
+            .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp)) {
+            image?.let {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, top = 6.dp)) {
+                    Icon(Icons.Filled.Image, null, tint = CielColors.Cyan, modifier = Modifier.size(16.dp))
+                    Text("  Photo attached", color = CielColors.Text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { image = null }) { Text("Remove", color = CielColors.Muted) }
+                }
+            }
+            androidx.compose.material3.TextField(
+                value = input, onValueChange = { input = it },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp, max = MAX_INPUT_HEIGHT).focusRequester(focus),
+                placeholder = { Text(placeholder, color = CielColors.Muted, maxLines = 1) },
+                minLines = 1, maxLines = 8,
+                textStyle = MaterialTheme.typography.bodyLarge,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { send() }),
+                colors = androidx.compose.material3.TextFieldDefaults.colors(
+                    focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    cursorColor = CielColors.Cyan, focusedTextColor = CielColors.Text, unfocusedTextColor = CielColors.Text),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Box {
+                    IconButton(onClick = { attachMenu = true }) {
+                        Box(Modifier.size(34.dp).border(1.dp, CielColors.PanelBorder, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Add, "Attach a photo", tint = CielColors.Text, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                        DropdownMenuItem(text = { Text("Take a photo") }, leadingIcon = { Icon(Icons.Filled.PhotoCamera, null) }, onClick = { attachMenu = false; takePhoto() })
+                        DropdownMenuItem(text = { Text("Choose an image") }, leadingIcon = { Icon(Icons.Filled.Image, null) },
+                            onClick = { attachMenu = false; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                    }
+                }
+                Box {
+                    Text(mode.name.lowercase().replaceFirstChar { it.uppercase() } + " ▾", style = MaterialTheme.typography.labelLarge, color = CielColors.Text,
+                        modifier = Modifier.border(1.dp, CielColors.PanelBorder, CircleShape).clickable { modeMenu = true }.padding(horizontal = 12.dp, vertical = 7.dp))
+                    DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
+                        ReasoningMode.values().forEach { md ->
+                            DropdownMenuItem(text = { Text(md.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = { mode = md; modeMenu = false })
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                val canSend = input.isNotBlank() || image != null
+                if (canSend || bigMic) IconButton(onClick = actions.onMic) { Icon(Icons.Filled.Mic, "Speak", tint = CielColors.Muted) }
+                // The round button sends when there's something to send, otherwise starts talking.
+                Box(Modifier.size(44.dp).background(CielColors.Cyan, CircleShape).clickable { if (canSend) send() else actions.onMic() }
+                    .semantics { contentDescription = if (canSend) "Send" else "Speak to Ciel" }, contentAlignment = Alignment.Center) {
+                    Crossfade(canSend, animationSpec = tween(160), label = "send") { s ->
+                        Icon(if (s) Icons.AutoMirrored.Filled.Send else Icons.Filled.Mic, null,
+                            tint = if (LocalLook.current.palette.isLight) androidx.compose.ui.graphics.Color.White else CielColors.Void, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+    } else Column(modifier.fillMaxWidth().animateContentSize(tween(180))) {
         image?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Photo attached — ask about it, or just send", color = CielColors.Cyan, style = MaterialTheme.typography.labelSmall)

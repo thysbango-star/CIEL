@@ -4,6 +4,7 @@ import android.graphics.Color
 
 /** Layouts: how the home screen is arranged. */
 enum class CielDesign(val title: String, val tagline: String, val supportsLight: Boolean) {
+    MODERN("Modern", "Clean and calm — greeting, suggestions and a simple ask bar", true),
     GREAT_SAGE("Great Sage", "Minimal — the crystal, one line of text, voice first", true),
     HYBRID("Hybrid", "Crystal + quick skills, recent tasks and conversation", true),
     CIEL("Ciel", "Immersive — large crystal with floating conversation", false),
@@ -48,7 +49,7 @@ enum class AccentColor(val label: String, val argb: Int) {
 }
 
 data class Appearance(
-    val design: CielDesign = CielDesign.GREAT_SAGE,
+    val design: CielDesign = CielDesign.MODERN,
     val theme: ThemeStyle = ThemeStyle.CRYSTAL_SPIRIT,
     val accent: AccentColor? = null,
     val animation: AnimationLevel = AnimationLevel.FULL,

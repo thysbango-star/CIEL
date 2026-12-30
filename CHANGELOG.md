@@ -1,5 +1,15 @@
 # Changelog
 
+## Phone 0.8.0 — Modern redesign
+
+- New **Modern** layout, now the default (older layouts stay under Appearance → Layouts).
+- Home: greeting, Ciel's orb, four suggestion cards and quick-action chips; turns into a clean chat when you start talking.
+- One rounded ask bar: attach (camera or image), mode, mic, and a round send/talk button.
+- Chat: your messages in soft bubbles, Ciel's replies as clean cards with a small label.
+- Floating pill navigation, status chip (model / listening / offline), New chat button.
+- Calm background: soft colour light from the current theme instead of busy scenery; works with all 20 themes, light or dark.
+- Cleaner type and cards across every screen: no brackets or all-caps labels, larger headings, rounder corners, more space.
+
 ## Phone 0.7.0 / Windows 1.2.0 — Theme system
 
 - 20 themes from the Visual Theme & Animation Bible, shared by phone and PC: each has its own palette, environment, panel materials, corners, type and motif.

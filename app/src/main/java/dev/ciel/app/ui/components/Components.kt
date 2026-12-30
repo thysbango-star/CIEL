@@ -24,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -53,6 +55,7 @@ fun CielVisual(state: CielState, level: Float, modifier: Modifier = Modifier, of
 @Composable
 fun panelShape(): Shape = when (LocalLook.current.design) {
     CielDesign.RAPHAEL -> CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp)
+    CielDesign.MODERN -> LocalLook.current.appearance.prefs.corner?.let { RoundedCornerShape(maxOf(it.radiusDp, 8).dp) } ?: RoundedCornerShape(24.dp)
     else -> LocalLook.current.appearance.let { a -> RoundedCornerShape((a.prefs.corner ?: a.theme.spec.corners).radiusDp.dp) }
 }
 
@@ -61,6 +64,17 @@ fun panelShape(): Shape = when (LocalLook.current.design) {
 fun CielPanel(modifier: Modifier = Modifier, title: String? = null, accent: Color = CielColors.PanelBorder, content: @Composable ColumnScope.() -> Unit) {
     val design = LocalLook.current.design
     val shape = panelShape()
+    if (design == CielDesign.MODERN) {
+        // Modern card: soft solid surface, hairline edge, generous padding, quiet heading.
+        Column(
+            modifier.fillMaxWidth().background(modernCard(), shape).border(0.5.dp, CielColors.PanelBorder.copy(alpha = 0.45f), shape).padding(18.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        ) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium, color = CielColors.Text, modifier = Modifier.padding(bottom = 4.dp))
+            content()
+        }
+        return
+    }
     Column(
         modifier
             .fillMaxWidth()
@@ -85,12 +99,29 @@ fun CielPanel(modifier: Modifier = Modifier, title: String? = null, accent: Colo
 @Composable
 fun SystemNotice(kind: String, text: String, color: Color = CielColors.Cyan, modifier: Modifier = Modifier) {
     val design = LocalLook.current.design
+    if (design == CielDesign.MODERN) {
+        Row(modifier.fillMaxWidth().background(modernCard(), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = CielColors.Text, modifier = Modifier.padding(start = 10.dp))
+        }
+        return
+    }
     val label = when (design) {
         CielDesign.RAPHAEL -> "[$kind] $text"
-        CielDesign.GREAT_SAGE -> text
+        CielDesign.GREAT_SAGE, CielDesign.MODERN -> text
         else -> "«$kind» $text"
     }
     Box(modifier.fillMaxWidth().background(color.copy(alpha = 0.08f), RoundedCornerShape(8.dp)).border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = color)
     }
+}
+
+
+/** Card colour for the modern layout: the theme's panel made nearly solid so text always reads well. */
+@Composable
+fun modernCard(): Color {
+    val p = LocalLook.current.palette
+    val base = Color(p.surface)
+    return if (p.isLight) Color.White.copy(alpha = 0.78f) else androidx.compose.ui.graphics.lerp(base, Color(p.accent), 0.06f).copy(alpha = 0.86f)
 }

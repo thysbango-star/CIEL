@@ -53,6 +53,7 @@ object CielColors {
 }
 
 private fun typographyFor(design: CielDesign, font: dev.ciel.core.theme.FontStyle = dev.ciel.core.theme.FontStyle.SANS): Typography {
+    if (design == CielDesign.MODERN) return modernTypography(font)
     val mono = design == CielDesign.RAPHAEL || font == dev.ciel.core.theme.FontStyle.MONO
     val light = design == CielDesign.GREAT_SAGE || font == dev.ciel.core.theme.FontStyle.LIGHT
     val serif = font == dev.ciel.core.theme.FontStyle.SERIF
@@ -88,4 +89,24 @@ fun CielTheme(look: CielLook, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLook provides look) {
         MaterialTheme(colorScheme = scheme, typography = typographyFor(look.design, look.appearance.theme.spec.font), content = content)
     }
+}
+
+
+/** Modern type: clear sans-serif hierarchy, tight headings, no decorative tracking. */
+private fun modernTypography(font: dev.ciel.core.theme.FontStyle): Typography {
+    val fam = when (font) { dev.ciel.core.theme.FontStyle.SERIF -> FontFamily.Serif; dev.ciel.core.theme.FontStyle.MONO -> FontFamily.Monospace; else -> FontFamily.SansSerif }
+    return Typography(
+        displaySmall = TextStyle(fontFamily = fam, fontWeight = FontWeight.Medium, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.6).sp),
+        headlineMedium = TextStyle(fontFamily = fam, fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp),
+        headlineSmall = TextStyle(fontFamily = fam, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.3).sp),
+        titleLarge = TextStyle(fontFamily = fam, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp),
+        titleMedium = TextStyle(fontFamily = fam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
+        titleSmall = TextStyle(fontFamily = fam, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
+        bodyLarge = TextStyle(fontFamily = fam, fontSize = 16.sp, lineHeight = 24.sp),
+        bodyMedium = TextStyle(fontFamily = fam, fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = TextStyle(fontFamily = fam, fontSize = 12.sp, lineHeight = 16.sp),
+        labelLarge = TextStyle(fontFamily = fam, fontWeight = FontWeight.Medium, fontSize = 14.sp),
+        labelMedium = TextStyle(fontFamily = fam, fontWeight = FontWeight.Medium, fontSize = 12.sp),
+        labelSmall = TextStyle(fontFamily = fam, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp),
+    )
 }

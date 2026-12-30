@@ -42,6 +42,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -130,7 +140,9 @@ private fun MainShell(onListen: () -> Unit) {
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
         bottomBar = {
             AnimatedVisibility(!keyboard, enter = fadeIn(tween(180)) + expandVertically(tween(180)), exit = fadeOut(tween(120)) + shrinkVertically(tween(120))) {
-                NavigationBar(containerColor = CielColors.Panel) {
+                if (dev.ciel.app.ui.theme.LocalLook.current.design == dev.ciel.app.design.CielDesign.MODERN) ModernNav(route) { r ->
+                    if (route != r) nav.navigate(r) { popUpTo("home"); launchSingleTop = true }
+                } else NavigationBar(containerColor = CielColors.Panel) {
                     tabs.forEach { t ->
                         NavigationBarItem(
                             selected = route == t.route,
@@ -213,4 +225,28 @@ fun toggleFloating(context: android.content.Context) {
     val on = !graph.settings.current.floatingEnabled
     graph.appScope.launch { graph.settings.update { it.copy(floatingEnabled = on) } }
     if (on) dev.ciel.app.overlay.FloatingCielService.start(context) else dev.ciel.app.overlay.FloatingCielService.stop(context)
+}
+
+
+/** Floating pill navigation: icons only, the current tab in a filled circle. */
+@Composable
+private fun ModernNav(route: String?, onGo: (String) -> Unit) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.shadow(12.dp, CircleShape, ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.25f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.25f))
+                .background(dev.ciel.app.ui.components.modernCard().copy(alpha = 0.96f), CircleShape).padding(6.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+        ) {
+            tabs.forEach { t ->
+                val selected = route == t.route
+                val bg by androidx.compose.animation.animateColorAsState(if (selected) CielColors.Cyan else androidx.compose.ui.graphics.Color.Transparent, tween(200), label = "tab")
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(48.dp).background(bg, CircleShape).clickable { onGo(t.route) }.semantics { contentDescription = t.label; if (selected) this.selected = true },
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    Icon(t.icon, null, tint = if (selected) (if (dev.ciel.app.ui.theme.LocalLook.current.palette.isLight) androidx.compose.ui.graphics.Color.White else CielColors.Void) else CielColors.Muted)
+                }
+            }
+        }
+    }
 }

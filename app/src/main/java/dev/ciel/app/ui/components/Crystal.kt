@@ -51,13 +51,14 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** How the rings around the crystal are drawn; follows the layout. */
-enum class RingStyle { ORBITAL, ORBITAL_RUNES, RUNES, HEX }
+enum class RingStyle { ORBITAL, ORBITAL_RUNES, RUNES, HEX, NONE }
 
 fun ringStyleFor(design: CielDesign) = when (design) {
     CielDesign.GREAT_SAGE -> RingStyle.ORBITAL
     CielDesign.HYBRID -> RingStyle.ORBITAL_RUNES
     CielDesign.CIEL -> RingStyle.RUNES
     CielDesign.RAPHAEL -> RingStyle.HEX
+    CielDesign.MODERN -> RingStyle.NONE
 }
 
 /**
@@ -168,6 +169,7 @@ fun CrystalCore(
             RingStyle.ORBITAL_RUNES -> { orbitals(c, r, ringColor, ring, clock.drift, execAmt); runes(c, r * 0.95f, ringColor.copy(alpha = 0.5f), MotionClock.degrees(ring), 48) }
             RingStyle.RUNES -> { drawCircle(ringColor.copy(alpha = 0.7f), r * 0.96f, c, style = Stroke(1.5.dp.toPx())); runes(c, r * 0.9f, ringColor, MotionClock.degrees(ring), 60) }
             RingStyle.HEX -> hexes(c, r, ringColor, MotionClock.degrees(ring), -MotionClock.degrees(ring, 2) + 30f)
+            RingStyle.NONE -> Unit
         }
 
         // Listening ripples (continuously expanding, fading at both ends) + voice wave
@@ -285,8 +287,35 @@ fun ThemeBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
     val t = dev.ciel.ui.scene.rememberSceneTime(fx.ambient, fx.fps, fx.speed)
     val input = dev.ciel.ui.scene.SceneInput(look.appearance.theme.spec, look.themePalette(), dev.ciel.core.theme.SceneState.IDLE, 10f, t, fx.particleScale, fx.intensity)
     Box(modifier) {
-        dev.ciel.ui.scene.ThemeBackdrop(input, Modifier.matchParentSize())
+        if (look.design == CielDesign.MODERN) ModernBackdrop(Modifier.matchParentSize(), t, fx.ambient)
+        else dev.ciel.ui.scene.ThemeBackdrop(input, Modifier.matchParentSize())
         content()
+    }
+}
+
+/**
+ * The modern background: the theme's base colour with a few large, very soft colour pools in its
+ * accents (like light through frosted glass). Drifts slowly when ambient motion is on.
+ */
+@Composable
+fun ModernBackdrop(modifier: Modifier, t: Float, moving: Boolean) {
+    val p = LocalLook.current.palette
+    val light = p.isLight
+    val bg = androidx.compose.ui.graphics.Color(p.background)
+    val a1 = androidx.compose.ui.graphics.Color(p.accent)
+    val a2 = androidx.compose.ui.graphics.Color(p.accent2)
+    androidx.compose.foundation.Canvas(modifier) {
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, androidx.compose.ui.graphics.Color(p.background2).copy(alpha = 1f).let { androidx.compose.ui.graphics.lerp(bg, it, 0.35f) })))
+        val w = size.width; val h = size.height
+        val d = if (moving) t else 0f
+        fun pool(cx: Float, cy: Float, rad: Float, c: androidx.compose.ui.graphics.Color, alpha: Float) {
+            val o = androidx.compose.ui.geometry.Offset(cx, cy)
+            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(c.copy(alpha = alpha), c.copy(alpha = alpha * 0.35f), androidx.compose.ui.graphics.Color.Transparent), o, rad), rad, o)
+        }
+        val k = if (light) 0.30f else 0.26f
+        pool(w * (0.15f + 0.05f * sin(d * 0.07f)), h * (0.30f + 0.03f * cos(d * 0.05f)), w * 0.75f, a1, k)
+        pool(w * (0.90f + 0.04f * cos(d * 0.06f)), h * (0.45f + 0.04f * sin(d * 0.04f)), w * 0.70f, a2, k * 0.9f)
+        pool(w * 0.55f, h * (1.02f + 0.02f * sin(d * 0.05f)), w * 0.9f, a1, k * 0.7f)
     }
 }
 

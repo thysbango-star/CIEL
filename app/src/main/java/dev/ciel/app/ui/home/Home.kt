@@ -116,6 +116,7 @@ fun HomeLayout(design: CielDesign, m: HomeModel, actions: HomeActions, modifier:
         CielDesign.RAPHAEL -> RaphaelHome(m, actions, modifier)
         CielDesign.GREAT_SAGE -> SageHome(m, actions, modifier)
         CielDesign.HYBRID -> HybridHome(m, actions, modifier)
+        CielDesign.MODERN -> ModernHome(m, actions, modifier)
     }
 }
 

@@ -140,7 +140,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
             "reducedMotion" to s.reducedMotion
             "discordWebhooks" to s.discordWebhooks
             "appearance" to json {
-                "design" to s.appearance.design.name
+                "design" to s.appearance.design.name; "ui" to 2
                 "theme" to s.appearance.theme.name
                 opt("accent", s.appearance.accent?.name)
                 "animation" to s.appearance.animation.name
@@ -228,7 +228,8 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
                 discordWebhooks = o["discordWebhooks"]?.array?.mapNotNull { it.string } ?: emptyList(),
                 appearance = o["appearance"]?.let { a ->
                     dev.ciel.app.design.Appearance(
-                        design = runCatching { dev.ciel.app.design.CielDesign.valueOf(a["design"]?.string ?: "") }.getOrDefault(dev.ciel.app.design.CielDesign.HYBRID),
+                        // UI 2 (the modern redesign): everyone moves to the Modern layout once; older layouts stay selectable.
+                        design = if ((a["ui"]?.int ?: 1) < 2) dev.ciel.app.design.CielDesign.MODERN else runCatching { dev.ciel.app.design.CielDesign.valueOf(a["design"]?.string ?: "") }.getOrDefault(dev.ciel.app.design.CielDesign.MODERN),
                         accent = a["accent"]?.string?.let { n -> runCatching { dev.ciel.app.design.AccentColor.valueOf(n) }.getOrNull() },
                         animation = runCatching { dev.ciel.app.design.AnimationLevel.valueOf(a["animation"]?.string ?: "") }.getOrDefault(dev.ciel.app.design.AnimationLevel.FULL),
                         themeMode = runCatching { dev.ciel.app.design.ThemeMode.valueOf(a["themeMode"]?.string ?: "") }.getOrDefault(dev.ciel.app.design.ThemeMode.SYSTEM),
