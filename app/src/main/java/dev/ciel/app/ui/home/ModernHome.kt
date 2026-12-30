@@ -134,9 +134,10 @@ private fun greeting(address: String?): String {
 @Composable
 private fun Welcome(m: HomeModel, actions: HomeActions, address: String?, keyboard: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val orb by animateDpAsState(if (keyboard) 72.dp else minOf(150.dp, maxHeight * 0.26f), tween(300), label = "orb")
+        val boxHeight = maxHeight
+        val orb by animateDpAsState(if (keyboard) 72.dp else minOf(150.dp, boxHeight * 0.26f), tween(300), label = "orb")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(if (keyboard) 8.dp else maxOf(12.dp, maxHeight * 0.06f)))
+            Spacer(Modifier.height(if (keyboard) 8.dp else maxOf(12.dp, boxHeight * 0.06f)))
             CielVisual(m.state, m.level, Modifier.size(orb).clickable(onClick = actions.onTapVisual)
                 .semantics { contentDescription = "Ciel, ${stateText(m.state)}. Tap to speak." },
                 offline = !m.online, progress = m.activeTasks.firstOrNull()?.progress)
