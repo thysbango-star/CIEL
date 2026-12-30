@@ -1,5 +1,15 @@
 # Changelog
 
+## Phone 0.9.0 — Fuller replies, tidier app, more ways in
+
+- Ciel now replies in full, natural sentences by default. New **Reply length** setting (Short / Balanced / Detailed) under Settings → Personality & replies.
+- New modes: **Study** (teaches step by step, then quizzes you) and **Write** (proofread, rewrite, change tone). Both also appear as quick actions.
+- **Ask Ciel in any app:** select text → Ask Ciel → proofread, rewrite, friendlier, more formal, shorter or explain, then replace or copy.
+- **Share to Ciel:** share text, a link or a screenshot from any app; she summarises it and picks out dates, events and to-dos.
+- Read any reply aloud or copy it with the buttons under it.
+- Tabs reorganised: Home · Chats · Tasks · Explore · Settings. Explore gathers briefing, Discord, music & video, memory, skills, games, connections, Floating Ciel, themes and layouts. Settings is grouped into Ciel, Look & feel, Connections, and Privacy & system.
+- Lighter on battery: the modern background redraws at 12 fps and sleeps between frames instead of waking on every screen refresh.
+
 ## Phone 0.8.0 — Modern redesign
 
 - New **Modern** layout, now the default (older layouts stay under Appearance → Layouts).

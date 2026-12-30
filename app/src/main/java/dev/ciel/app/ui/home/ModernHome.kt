@@ -32,6 +32,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MusicNote
@@ -219,6 +221,18 @@ fun ModernBubble(msg: MessageEntity) {
         }
         Box(Modifier.background(modernCard(), RoundedCornerShape(6.dp, 22.dp, 22.dp, 22.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
             SelectionContainer { Text(msg.text, color = CielColors.Text, style = MaterialTheme.typography.bodyLarge) }
+        }
+        // Finished replies (not the one still streaming) can be read aloud or copied.
+        if (msg.id >= 0) {
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            Row {
+                IconButton(onClick = { CielApplication.graph.voice.speak(msg.text) }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.VolumeUp, "Read aloud", tint = CielColors.Muted, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(msg.text)) }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Filled.ContentCopy, "Copy", tint = CielColors.Muted, modifier = Modifier.size(18.dp))
+                }
+            }
         }
     }
 }

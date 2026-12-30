@@ -142,6 +142,8 @@ data class QuickSkill(val label: String, val prompt: String, val mode: Reasoning
 val quickSkills = listOf(
     QuickSkill("Research", "Research this for me: ", ReasoningMode.RESEARCH),
     QuickSkill("Analyse", "Analyse this: ", ReasoningMode.ANALYSE),
+    QuickSkill("Study", "Teach me about: ", ReasoningMode.STUDY),
+    QuickSkill("Polish my writing", "Improve this writing: ", ReasoningMode.WRITE),
     QuickSkill("My tasks", "What tasks and reminders do I have?"),
     QuickSkill("Read my messages", "Summarise my unread messages."),
     QuickSkill("This screen", "What's on my screen right now?"),

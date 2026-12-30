@@ -284,7 +284,9 @@ private fun DrawScope.diamond(p: Offset, s: Float, color: Color) {
 fun ThemeBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit = {}) {
     val look = LocalLook.current
     val fx = dev.ciel.app.ui.theme.rememberEffects(look)
-    val t = dev.ciel.ui.scene.rememberSceneTime(fx.ambient, fx.fps, fx.speed)
+    // The modern backdrop drifts very slowly, so 12 fps looks identical and redraws 5x less.
+    val modern = look.design == CielDesign.MODERN
+    val t = dev.ciel.ui.scene.rememberSceneTime(fx.ambient, if (modern) 12 else fx.fps, fx.speed)
     val input = dev.ciel.ui.scene.SceneInput(look.appearance.theme.spec, look.themePalette(), dev.ciel.core.theme.SceneState.IDLE, 10f, t, fx.particleScale, fx.intensity)
     Box(modifier) {
         if (look.design == CielDesign.MODERN) ModernBackdrop(Modifier.matchParentSize(), t, fx.ambient)

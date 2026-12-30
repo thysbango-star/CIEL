@@ -74,6 +74,14 @@ fun rememberSceneTime(animate: Boolean, fps: Int, speed: Float): Float {
     val sp by rememberUpdatedState(speed)
     LaunchedEffect(animate, fps) {
         if (!animate) return@LaunchedEffect
+        // Low frame rates sleep between frames instead of waking on every display refresh.
+        if (fps in 1..30) {
+            var prev = System.nanoTime()
+            while (true) {
+                kotlinx.coroutines.delay(1000L / fps)
+                val now = System.nanoTime(); t += (now - prev) / 1e9f * sp; prev = now
+            }
+        }
         var last = 0L; var acc = 0L
         val frame = if (fps > 0) 1_000_000_000L / fps else 0L
         while (true) withFrameNanos { now ->

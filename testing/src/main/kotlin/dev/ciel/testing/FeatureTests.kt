@@ -36,6 +36,15 @@ private fun skillCtx(confirm: ConfirmationGate = ConfirmationGate { true }) =
     SkillContext(null, TaskManager(CoroutineScope(Dispatchers.Default), EmergencyStop()), confirm, { true }, generation = 0)
 
 fun featureTests() = T.suite("features") {
+    T.test("persona: reply length guidance; detailed by default asks for full sentences") {
+        val d = dev.ciel.engine.PersonaSettings()
+        eq(dev.ciel.engine.ReplyLength.DETAILED, d.replyLength)
+        val p = dev.ciel.engine.CielPersona.systemPrompt(d, dev.ciel.engine.ReasoningMode.CONVERSE, true, emptyList(), "now", null, null)
+        check(p.contains("complete sentences") && !p.contains("§LENGTH§"))
+        val short = dev.ciel.engine.CielPersona.systemPrompt(d.copy(replyLength = dev.ciel.engine.ReplyLength.SHORT), dev.ciel.engine.ReasoningMode.STUDY, true, emptyList(), "now", null, null)
+        check(short.contains("brief") && short.contains("quiz"))
+    }
+
     val day = "2026-12-30"
     val now = at(day, "07:30")
     val items = listOf(

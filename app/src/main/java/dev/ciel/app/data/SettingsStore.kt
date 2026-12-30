@@ -96,7 +96,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
             "providers" to s.providers.map { encodeProvider(it) }
             "engine" to json {
                 "formOfAddress" to s.engine.persona.formOfAddress
-                "useSystemMarkers" to s.engine.persona.useSystemMarkers
+                "useSystemMarkers" to s.engine.persona.useSystemMarkers; "replyLength" to s.engine.persona.replyLength.name
                 opt("userName", s.engine.persona.userName)
                 "language" to s.engine.persona.language
                 "autoSelect" to s.engine.autoSelect
@@ -175,6 +175,7 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
                     persona = PersonaSettings(
                         formOfAddress = e?.get("formOfAddress")?.string ?: d.engine.persona.formOfAddress,
                         useSystemMarkers = e?.get("useSystemMarkers")?.bool ?: true,
+                        replyLength = dev.ciel.engine.ReplyLength.values().firstOrNull { it.name == e?.get("replyLength")?.string } ?: dev.ciel.engine.ReplyLength.DETAILED,
                         userName = e?.get("userName")?.string,
                         language = e?.get("language")?.string ?: "English",
                     ),

@@ -140,7 +140,7 @@ class CielEngine(
         for (round in 0..s.maxToolRounds) {
             tasks.emergencyStop.checkNotStopped(generation)
             val offerTools = round < s.maxToolRounds // last round: force a textual answer
-            val request = ChatRequest(messages.toList(), tools = if (offerTools) tools else emptyList())
+            val request = ChatRequest(messages.toList(), tools = if (offerTools) tools else emptyList(), maxOutputTokens = s.persona.replyLength.maxOutputTokens)
             var streamedText = false
             val (used, result) = gateway.call(ordered, request, stream = s.streaming,
                 onProvider = { cfg -> if (round == 0) emit(EngineEvent.ProviderChosen(cfg.displayName, cfg.model, selection.reason)) },

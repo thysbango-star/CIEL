@@ -30,6 +30,30 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.PictureInPicture
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -73,37 +97,111 @@ fun ChatsScreen(onOpened: () -> Unit) {
 }
 
 @Composable
-private fun HubRow(title: String, subtitle: String, onClick: () -> Unit) {
+private fun HubRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            androidx.compose.foundation.layout.Box(Modifier.size(38.dp).background(CielColors.Cyan.copy(alpha = 0.13f), androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center) { Icon(icon, null, tint = CielColors.Cyan, modifier = Modifier.size(20.dp)) }
+            androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(title, color = CielColors.Text, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, color = CielColors.Muted, style = MaterialTheme.typography.bodyMedium)
+            Text(subtitle, color = CielColors.Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = CielColors.Muted)
     }
 }
 
-/** Settings: a short list of plain-language sections. Technical options live under Developer. */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text, color = CielColors.Muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
+}
+
+/** Settings, grouped: Ciel herself, look & feel, voice, connections, privacy & system. */
 @Composable
 fun SettingsHub(nav: NavHostController) {
-    val graph = CielApplication.graph
-    val s by graph.settings.flow.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Settings", style = MaterialTheme.typography.titleLarge, color = CielColors.Text)
+    val s by CielApplication.graph.settings.flow.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall, color = CielColors.Text)
+        SectionLabel("Ciel")
         CielPanel {
-            HubRow("Appearance", "${s.appearance.theme.title} theme · ${s.appearance.design.title} layout · glow, particles, rings") { nav.go("appearance") }
-            HubRow("Voice & Hey Ciel", if (s.wakeWordEnabled) "Hey Ciel is on · voice, speed, activation" else "Turn on \"Hey Ciel\" · voice, speed") { nav.go("voice") }
-            HubRow("AI connection", if (s.providers.isEmpty()) "Not connected" else "${s.providers.map { it.id.substringBefore(':') }.distinct().size} provider(s) connected") { nav.go("connect") }
-            HubRow("Briefing & nudges", if (s.briefing.enabled) "Each morning at %02d:%02d · nudges %s".format(s.briefing.hour, s.briefing.minute, if (s.briefing.nudges) "on" else "off") else "Morning briefing off") { nav.go("briefing") }
-            HubRow("Discord requests", graph.discordBoard.open().size.let { if (it == 0) "What people ask of you when they @mention you" else "$it open" }) { nav.go("discord") }
-            HubRow("Memory", "What Ciel remembers, and what she may remember") { nav.go("memory") }
-            HubRow("Skills", "Research, analysis, apps, messaging, games…") { nav.go("skills") }
-            HubRow("Games", "Game profiles and automation permission") { nav.go("games") }
-            HubRow("Permissions", "Microphone, notifications, floating window, screen control") { nav.go("permissions") }
-            HubRow("Internet & research", "Web search (works with no setup), page reading, search keys") { nav.go("preferences") }
-            HubRow("Privacy & data", "History, keys, messaging, research, automation") { nav.go("preferences") }
-            HubRow("System status", "Provider, model, network, voice, tasks") { nav.go("status") }
-            HubRow("Developer", if (s.developerMode) "On — advanced provider settings visible" else "Off") { nav.go("developer") }
+            HubRow("Personality & replies", "Calls you ${s.engine.persona.formOfAddress} · ${s.engine.persona.replyLength.label.lowercase()} replies · ${s.engine.persona.language}", Icons.Filled.Face) { nav.go("preferences") }
+            HubRow("Voice & Hey Ciel", if (s.wakeWordEnabled) "Hey Ciel is on · voice and speed" else "Turn on \"Hey Ciel\" · voice and speed", Icons.Filled.RecordVoiceOver) { nav.go("voice") }
+        }
+        SectionLabel("Look & feel")
+        CielPanel {
+            HubRow("Theme gallery", "${s.appearance.theme.title} · 20 themes", Icons.Filled.Palette) { nav.go("themes") }
+            HubRow("Appearance", "${s.appearance.design.title} layout · colours and effects", Icons.Filled.Tune) { nav.go("appearance") }
+            HubRow("Motion & performance", "${s.appearance.prefs.preset.label} · reduced motion, high contrast", Icons.Filled.Speed) { nav.go("themesettings") }
+        }
+        SectionLabel("Connections")
+        CielPanel {
+            HubRow("AI connection", if (s.providers.isEmpty()) "Not connected yet" else "${s.providers.map { it.id.substringBefore(':') }.distinct().size} provider(s) connected", Icons.Filled.Cloud) { nav.go("connect") }
+            HubRow("Internet & research", "Web search, page reading, search keys", Icons.Filled.Language) { nav.go("preferences") }
+        }
+        SectionLabel("Privacy & system")
+        CielPanel {
+            HubRow("Permissions", "Microphone, notifications, floating window, screen control", Icons.Filled.Shield) { nav.go("permissions") }
+            HubRow("Privacy & data", "History, keys, messaging, automation", Icons.Filled.Lock) { nav.go("preferences") }
+            HubRow("System status", "Provider, model, network, voice, tasks", Icons.Filled.MonitorHeart) { nav.go("status") }
+            HubRow("Developer", if (s.developerMode) "On — advanced provider settings" else "Off", Icons.Filled.Code) { nav.go("developer") }
+        }
+        androidx.compose.foundation.layout.Spacer(Modifier.height(80.dp))
+    }
+}
+
+/** Explore: everything Ciel can do, in one tidy place. */
+@Composable
+fun ExploreScreen(nav: NavHostController) {
+    val graph = CielApplication.graph
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val s by graph.settings.flow.collectAsStateWithLifecycle()
+    val open = graph.discordBoard.open().size
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Explore", style = MaterialTheme.typography.headlineSmall, color = CielColors.Text)
+        Text("Everything Ciel can do for you.", style = MaterialTheme.typography.bodyMedium, color = CielColors.Muted)
+        SectionLabel("Every day")
+        TileRow(
+            Tile(Icons.Filled.WbSunny, "Briefing", if (s.briefing.enabled) "Daily at %02d:%02d".format(s.briefing.hour, s.briefing.minute) else "Off") { nav.go("briefing") },
+            Tile(Icons.Filled.Forum, "Discord", if (open == 0) "No open requests" else "$open open") { nav.go("discord") },
+        )
+        TileRow(
+            Tile(Icons.Filled.MusicNote, "Music & video", "Spotify and YouTube") { nav.go("connect") },
+            Tile(Icons.Filled.Psychology, "Memory", "What Ciel knows") { nav.go("memory") },
+        )
+        SectionLabel("Do more")
+        TileRow(
+            Tile(Icons.Filled.Apps, "Skills", "Research, apps, messages") { nav.go("skills") },
+            Tile(Icons.Filled.SportsEsports, "Games", "Profiles and auto-play") { nav.go("games") },
+        )
+        TileRow(
+            Tile(Icons.Filled.Link, "Connections", "AI, apps and keys") { nav.go("connect") },
+            Tile(Icons.Filled.PictureInPicture, "Floating Ciel", if (s.floatingEnabled) "On" else "Off") { dev.ciel.app.ui.toggleFloating(context) },
+        )
+        SectionLabel("Make it yours")
+        TileRow(
+            Tile(Icons.Filled.Palette, "Themes", s.appearance.theme.title) { nav.go("themes") },
+            Tile(Icons.Filled.Dashboard, "Layouts", s.appearance.design.title) { nav.go("designs") },
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.height(80.dp))
+    }
+}
+
+private class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String, val onClick: () -> Unit)
+
+@Composable
+private fun TileRow(a: Tile, b: Tile) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(a, b).forEach { t ->
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+            Column(Modifier.weight(1f).heightIn(min = 108.dp).background(dev.ciel.app.ui.components.modernCard(), shape)
+                .clickable(onClick = t.onClick).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                androidx.compose.foundation.layout.Box(Modifier.size(36.dp).background(CielColors.Cyan.copy(alpha = 0.13f), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center) { Icon(t.icon, null, tint = CielColors.Cyan, modifier = Modifier.size(20.dp)) }
+                androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+                Text(t.title, style = MaterialTheme.typography.titleSmall, color = CielColors.Text)
+                Text(t.sub, style = MaterialTheme.typography.bodySmall, color = CielColors.Muted, maxLines = 1)
+            }
         }
     }
 }

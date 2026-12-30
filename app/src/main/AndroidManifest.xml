@@ -81,6 +81,31 @@
             </intent-filter>
         </activity>
 
+        <!-- Share to Ciel (text, links, images) and "Ask Ciel" writing help in any app's text menu. -->
+        <activity
+            android:name=".assistant.ShareToCielActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Ask Ciel"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Ciel.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Lets the user choose Ciel as the default digital assistant (Settings → Apps → Default apps
              → Digital assistant app). The assistant gesture (long-press power/home, corner swipe)
              then opens Ciel listening, from any app, without unlocking constraints beyond the OS's. -->

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -86,10 +87,10 @@ import dev.ciel.engine.CielState
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 private val tabs = listOf(
-    Tab("home", "Ciel", Icons.Filled.AutoAwesome),
+    Tab("home", "Home", Icons.Filled.AutoAwesome),
     Tab("chats", "Chats", Icons.AutoMirrored.Filled.Chat),
     Tab("tasks", "Tasks", Icons.Filled.Checklist),
-    Tab("connect", "Connect", Icons.Filled.Link),
+    Tab("explore", "Explore", Icons.Filled.GridView),
     Tab("settings", "Settings", Icons.Filled.Settings),
 )
 
@@ -168,6 +169,7 @@ private fun MainShell(onListen: () -> Unit) {
                 composable("chats") { ScreenFrame { ChatsScreen(onOpened = { nav.navigate("home") { popUpTo("home") { inclusive = true } } }) } }
                 composable("tasks") { ScreenFrame { TasksScreen() } }
                 composable("connect") { ScreenFrame { ConnectionsScreen(onDeveloper = { nav.go("providers") }) } }
+                composable("explore") { ScreenFrame { dev.ciel.app.ui.screens.ExploreScreen(nav) } }
                 composable("settings") { ScreenFrame { SettingsHub(nav) } }
                 composable("appearance") { ScreenFrame { AppearanceScreen(onPickDesign = { nav.go("designs") }, onOpenGallery = { nav.go("themes") }, onOpenThemeSettings = { nav.go("themesettings") }) } }
                 composable("themes") { ScreenFrame { dev.ciel.app.ui.screens.ThemeGalleryScreen(onCustomise = { nav.go("themesettings") }) } }

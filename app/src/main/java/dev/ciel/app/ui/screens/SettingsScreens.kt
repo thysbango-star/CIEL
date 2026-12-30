@@ -73,6 +73,14 @@ fun PreferencesScreen(nav: NavHostController) {
             var language by remember(s.engine.persona.language) { mutableStateOf(s.engine.persona.language) }
             OutlinedTextField(language, { language = it }, label = { Text("Reply language") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             TextButton(onClick = { update { it.copy(engine = it.engine.copy(persona = it.engine.persona.copy(formOfAddress = address.trim(), language = language.trim().ifBlank { "English" }))) } }) { Text("Save") }
+            Text("Reply length", color = CielColors.Text, style = MaterialTheme.typography.titleSmall)
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                dev.ciel.engine.ReplyLength.values().forEach { len ->
+                    androidx.compose.material3.FilterChip(selected = s.engine.persona.replyLength == len,
+                        onClick = { update { it.copy(engine = it.engine.copy(persona = it.engine.persona.copy(replyLength = len))) } }, label = { Text(len.label) })
+                }
+            }
+            Text(s.engine.persona.replyLength.guidance.substringBefore(". ") + ".", color = CielColors.Muted, style = MaterialTheme.typography.bodySmall)
             Toggle("Use \"Notice / Answer / Report\" markers", s.engine.persona.useSystemMarkers) { v -> update { it.copy(engine = it.engine.copy(persona = it.engine.persona.copy(useSystemMarkers = v))) } }
             Toggle("Stream replies as they are written", s.engine.streaming) { v -> update { it.copy(engine = it.engine.copy(streaming = v)) } }
         }
